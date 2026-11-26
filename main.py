@@ -13,6 +13,7 @@ import cv2
 import mediapipe as mp
 import numpy as np
 
+import games
 import gitar
 import jari
 import poke
@@ -82,6 +83,15 @@ SUARA = {
     "tangkap":  "Hero",
     "lepas":    "Basso",
     "petir":    "Funk",
+    "potong":   "Pop",
+    "bom":      "Basso",
+    "lewat":    "Frog",
+    "combo":    "Glass",
+    "menang":   "Hero",
+    "kalah":    "Basso",
+    "seri":     "Purr",
+    "pilih":    "Tink",
+    "hapus":    "Blow",
 }
 
 # Performa: deteksi tangan/wajah di gambar yang diperkecil (tampilan tetap tajam).
@@ -98,7 +108,8 @@ FILTERS = ["MONO", "DUAL-TONE", "PIXELATE", "INVERT", "SEPIA", "BLUR", "THERMAL"
            "GLITCH", "NEON", "GALAXY", "VHS", "ASCII", "KALEIDOSKOP", "KARTUN", "GAMEBOY", "MONSTER-DEX"]
 FILTER_WAJAH = ["OFF", "KACAMATA", "LASER", "KUMIS"]
 
-MODES = ["FILTER", "POKE", "JARI", "GITAR"]
+MODES = ["FILTER", "POKE", "JARI", "GITAR", "GAME"]
+GAMES = list(games.GAME_CLASSES)  # POTONG, RITME, SUIT, GAMBAR
 
 HELP_LENSA = [
     "Lensa: 2 tangan = kotak | 1 tangan bentuk C = bulat | m = mode 2 lensa bulat",
@@ -115,7 +126,7 @@ HELP_MODE = {
               "Tangan KANAN: gerakkan telunjuk naik/turun melewati senar untuk menggenjreng"],
 }
 HELP_UMUM = [
-    "Ganti mode: klik tombol di atas, atau cubit (jempol+telunjuk) di tombol",
+    "Ganti mode: klik tombol di atas, atau cubit (jempol+telunjuk) di tombol | GAME = pilih permainan",
     "s foto | t timer | r rekam | g GIF | w wajah | f layar penuh | v suara | e hemat | d debug | h | q keluar",
 ]
 
@@ -691,17 +702,42 @@ def mode_buttons(w):
     return [(m, x + i * (bw + gap), top, x + i * (bw + gap) + bw, top + bh) for i, m in enumerate(MODES)]
 
 
-def button_at(w, pt):
-    for name, x0, y0, x1, y1 in mode_buttons(w):
-        if x0 <= pt[0] <= x1 and y0 <= pt[1] <= y1:
+def game_menu_buttons(w):
+    """Tombol pilihan permainan, muncul di bawah bilah mode saat GAME diklik."""
+    s = ui_scale(w)
+    bw, bh, gap = int(120 * s), int(38 * s), int(8 * s)
+    top = mode_buttons(w)[0][4] + int(6 * s)
+    x = (w - (bw * len(GAMES) + gap * (len(GAMES) - 1))) // 2
+    return [(g, x + i * (bw + gap), top, x + i * (bw + gap) + bw, top + bh) for i, g in enumerate(GAMES)]
+
+
+def ui_bottom(w, menu_open):
+    return (game_menu_buttons(w) if menu_open else mode_buttons(w))[0][4]
+
+
+def ui_targets(w, h, menu_open, game=None):
+    """Semua yang bisa diklik / dicubit: [(nama, (x0, y0, x1, y1))]."""
+    targets = [(n, (x0, y0, x1, y1)) for n, x0, y0, x1, y1 in mode_buttons(w)]
+    if menu_open:
+        targets += [(n, (x0, y0, x1, y1)) for n, x0, y0, x1, y1 in game_menu_buttons(w)]
+    if game is not None:
+        targets += game.buttons(w, h)
+    return targets
+
+
+def target_at(targets, pt, margin=0):
+    for name, (x0, y0, x1, y1) in targets:
+        if x0 - margin <= pt[0] <= x1 + margin and y0 - margin <= pt[1] <= y1 + margin:
             return name
     return None
 
 
-def draw_mode_bar(img, mode, hover=None, cursors=()):
+def draw_mode_bar(img, mode, hover=None, cursors=(), menu_open=False):
     s = ui_scale(img.shape[1])
-    for name, x0, y0, x1, y1 in mode_buttons(img.shape[1]):
-        active, hovered = name == mode, name == hover
+    buttons = mode_buttons(img.shape[1]) + (game_menu_buttons(img.shape[1]) if menu_open else [])
+    for name, x0, y0, x1, y1 in buttons:
+        active = name == mode or (name == "GAME" and mode in GAMES) or (name == "GAME" and menu_open)
+        hovered = name == hover
         roi = img[y0:y1, x0:x1]
         fill = np.full_like(roi, (0, 200, 255) if active else (60, 60, 60))
         cv2.addWeighted(roi, 0.25 if active else 0.45, fill, 0.75 if active else 0.55, 0, dst=roi)
@@ -713,17 +749,23 @@ def draw_mode_bar(img, mode, hover=None, cursors=()):
         cv2.circle(img, (int(cx), int(cy)), int(12 * s), (0, 255, 0) if pinching else (255, 255, 255), 2, cv2.LINE_AA)
 
 
-def draw_hud(img, help_lines, rec_start, virtual_on, toast, now, status="", gif_progress=None, countdown=None):
+def draw_hud(img, help_lines, rec_start, virtual_on, toast, now, status="", gif_progress=None, countdown=None,
+             top_y=None, help_bottom=False):
     h, w = img.shape[:2]
     s = ui_scale(w)
+    if top_y is None:
+        top_y = mode_buttons(w)[0][4]
     if help_lines:
-        top = mode_buttons(w)[0][4] + int(22 * s)
+        if help_bottom:  # di permainan, bantuan ditaruh di bawah supaya tidak menutupi skor
+            x, top = int(70 * s), h - int((24 * len(help_lines) + 6) * s)
+        else:
+            x, top = 10, top_y + int(22 * s)
         for i, line in enumerate(help_lines):
-            put_text(img, line, (10, top + int(24 * i * s)), 0.5 * s, WARNA["teks_info"])
+            put_text(img, line, (x, top + int(24 * i * s)), 0.5 * s, WARNA["teks_info"])
 
     # Kolom kanan atas: indikator (di bawah bilah mode)
     x_right = w - int(10 * s)
-    y = mode_buttons(w)[0][4] + int(30 * s)
+    y = top_y + int(30 * s)
     if rec_start is not None:
         secs = int(now - rec_start)
         label = f"REC {secs // 60:02d}:{secs % 60:02d}"
@@ -1029,7 +1071,7 @@ def main():
         toast=None, flash_until=0.0, countdown_end=None, last_tick=None,
         g_cur=None, g_slot="A", g_since=0.0, g_fired=None, g_last=0.0, last_action=0.0,
         fps=0.0, prev_time=None, last_ts=0, poke=False, zap_hands=False, poke_hint=0.0, debug=False,
-        mode="FILTER", click=None, was_pinch=False, last_click=0.0,
+        mode="FILTER", click=None, was_pinch=False, last_click=0.0, menu_open=False,
     )
 
     def say(msg, dur=2.5):
@@ -1037,6 +1079,22 @@ def main():
 
     world = poke.PokeWorld(bank, sound.play, say)
     guitar = gitar.Guitar()  # suara gitar baru disiapkan saat mode GITAR pertama kali dibuka
+    scores = games.Scores()
+    game_objs = {}
+
+    def get_synth():
+        if guitar.synth is None:
+            guitar.synth = gitar.GuitarSynth()
+        return guitar.synth
+
+    def get_game(name):
+        if name not in game_objs:
+            cls = games.GAME_CLASSES[name]
+            if name == "RITME":
+                game_objs[name] = cls(sound.play, scores, get_synth, lambda: sound.on)
+            else:
+                game_objs[name] = cls(sound.play, scores)
+        return game_objs[name]
 
     def set_mode(mode):
         if mode == st.mode:
@@ -1048,12 +1106,28 @@ def main():
         st.poke = mode == "POKE"
         st.lenses.clear()
         st.g_cur = None
-        if mode == "GITAR" and guitar.synth is None:
-            guitar.synth = gitar.GuitarSynth()
+        if mode == "GITAR":
+            get_synth()
+        if mode in GAMES:
+            get_game(mode).enter(time.time())
         say({"FILTER": "Mode FILTER: buat lensa dengan jari",
              "POKE": "Mode POKE: kepalkan tangan untuk memegang bola",
              "JARI": "Mode JARI: tunjukkan jari-jarimu",
-             "GITAR": "Mode GITAR: kiri pilih chord, kanan genjreng"}[mode], 2.5)
+             "GITAR": "Mode GITAR: kiri pilih chord, kanan genjreng",
+             "POTONG": "POTONG BUAH: ayunkan telunjuk untuk menebas!",
+             "RITME": "RITME: pilih lagu dulu",
+             "SUIT": "SUIT: angkat tanganmu untuk mulai",
+             "GAMBAR": "GAMBAR: telunjuk tegak untuk menggambar"}[mode], 2.5)
+
+    def handle_click(name, now):
+        sound.play("filter")
+        if name == "GAME":
+            st.menu_open = not st.menu_open
+        elif name in MODES or name in GAMES:
+            st.menu_open = False
+            set_mode(name)
+        elif st.mode in GAMES:
+            get_game(st.mode).click(name, now)
 
     def on_mouse(event, x, y, flags, param):
         if event == cv2.EVENT_LBUTTONDOWN:
@@ -1142,28 +1216,36 @@ def main():
         slots = assign_slots(hands, w)
         lens_mode = st.mode in ("FILTER", "POKE")  # lensa & gestur filter hanya di mode FILTER/POKE
 
-        # --- Ganti mode: klik mouse, atau cubit jempol+telunjuk di atas tombol ---
+        # --- Klik tombol: mouse, atau cubit jempol+telunjuk di atas tombol ---
+        game = get_game(st.mode) if st.mode in GAMES else None
+        top_y = ui_bottom(w, st.menu_open)
+        if game is not None:
+            game.top = top_y
+        targets = ui_targets(w, h, st.menu_open, game)
         hover, cursors, pinch_now = None, [], False
-        bar_bottom = mode_buttons(w)[0][4]
         for p in hands:
             cur = ((p[4][0] + p[8][0]) / 2, (p[4][1] + p[8][1]) / 2)
             pinching = dist(p[4], p[8]) < 0.3 * hand_size(p)
-            if cur[1] < bar_bottom * 2.2:
+            over = target_at(targets, cur)
+            if over or target_at(targets, cur, margin=60 * ui_scale(w)):
                 cursors.append((cur, pinching))
-                hover = hover or button_at(w, cur)
-                if pinching and button_at(w, cur):
-                    pinch_now = True
+            if over:
+                hover = hover or over
+                pinch_now = pinch_now or pinching
         clicked = None
         if pinch_now and not st.was_pinch and hover and now - st.last_click > 0.8:
             clicked = hover
         st.was_pinch = pinch_now
         if st.click is not None:
-            clicked = clicked or button_at(w, st.click)
+            clicked = clicked or target_at(targets, st.click)
             st.click = None
         if clicked:
             st.last_click = now
-            sound.play("filter")
-            set_mode(clicked)
+            handle_click(clicked, now)
+            game = get_game(st.mode) if st.mode in GAMES else None
+            top_y = ui_bottom(w, st.menu_open)
+            if game is not None:
+                game.top = top_y
 
         # --- Gestur: harus ditahan sebentar, lalu ada jeda sebelum aksi berikutnya ---
         g, gi = detect_gesture(hands, thumbs=not st.poke) if lens_mode else (None, None)
@@ -1232,8 +1314,11 @@ def main():
         hide = (mask_person != 0) if (mask_person is not None and poke.MAKHLUK_DI_BELAKANG) else None
         world.draw(img, now, hide, hands if st.zap_hands else None)
 
-        if st.mode == "JARI":
-            jari.draw_fingers(img, hands, labels, top=mode_buttons(w)[0][4])
+        if game is not None:
+            game.update(hands, labels, now, frame_dt, w, h)
+            game.draw(img, now)
+        elif st.mode == "JARI":
+            jari.draw_fingers(img, hands, labels, top=top_y)
         elif st.mode == "GITAR":
             guitar.update(hands, labels, now, w, h, sound.on)
             guitar.draw(img, now)
@@ -1304,11 +1389,14 @@ def main():
             gif_progress = f"GIF {now - gif.start:.1f}/{GIF_DETIK}s"
         elif gif.busy:
             gif_progress = "Membuat GIF..."
-        draw_mode_bar(display, st.mode, hover, cursors)
-        draw_hud(display, (HELP_MODE[st.mode] + HELP_UMUM) if st.show_help else None,
+        if game is not None:
+            game.draw_ui(display, now, hover)
+        draw_mode_bar(display, st.mode, hover, cursors, st.menu_open)
+        help_lines = (game.HELP if game is not None else HELP_MODE[st.mode]) + HELP_UMUM
+        draw_hud(display, help_lines if st.show_help else None,
                  st.rec_start if st.writer is not None else None,
                  virtual is not None and virtual.active, st.toast, now, " | ".join(status),
-                 gif_progress, countdown)
+                 gif_progress, countdown, top_y, game is not None)
         if st.g_cur == "foto" and st.countdown_end is None:
             draw_v_progress(display, hands, min(1.0, (now - st.g_since) / V_TAHAN))
         if st.debug:

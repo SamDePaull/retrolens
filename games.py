@@ -1,0 +1,1042 @@
+"""Retrolens - permainan (dipilih lewat tombol GAME):
+
+- POTONG : tebas buah yang dilempar dengan ujung telunjuk, hindari bom
+- RITME  : not jatuh di 4 jalur, masukkan telunjuk ke kotak tepat waktu (lagu klasik bebas hak cipta)
+- SUIT   : batu-gunting-kertas melawan komputer (pertama menang 3 = juara)
+- GAMBAR : menggambar di udara dengan telunjuk
+
+Setiap permainan punya: enter, update, draw (ikut foto/video), draw_ui (hanya di layar),
+buttons (tombol yang bisa diklik / dicubit) dan click.
+"""
+import json
+import math
+import os
+import random
+from collections import Counter
+
+import cv2
+import numpy as np
+
+import jari
+from poke import affine, blend_rgba
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+FONT = cv2.FONT_HERSHEY_SIMPLEX
+
+
+# ---------------------------------------------------------------------
+# Alat bantu
+# ---------------------------------------------------------------------
+
+def ui_scale(w):
+    return max(0.5, w / 1280)
+
+
+def dist(a, b):
+    return math.hypot(a[0] - b[0], a[1] - b[1])
+
+
+def text(img, s, org, scale, color, thick=1):
+    jari._text(img, s, (int(org[0]), int(org[1])), scale, color, thick)
+
+
+def text_center(img, s, cx, y, scale, color, thick=1):
+    tw = cv2.getTextSize(s, FONT, scale, thick)[0][0]
+    text(img, s, (cx - tw / 2, y), scale, color, thick)
+
+
+def seg_point_dist(a, b, p):
+    ax, ay = a
+    dx, dy = b[0] - ax, b[1] - ay
+    L2 = dx * dx + dy * dy
+    t = 0.0 if L2 == 0 else max(0.0, min(1.0, ((p[0] - ax) * dx + (p[1] - ay) * dy) / L2))
+    return math.hypot(ax + t * dx - p[0], ay + t * dy - p[1])
+
+
+def blend_rect(img, x0, y0, x1, y1, color, alpha):
+    h, w = img.shape[:2]
+    x0, y0, x1, y1 = max(0, int(x0)), max(0, int(y0)), min(w, int(x1)), min(h, int(y1))
+    if x1 <= x0 or y1 <= y0:
+        return
+    roi = img[y0:y1, x0:x1]
+    cv2.addWeighted(roi, 1 - alpha, np.full_like(roi, color), alpha, 0, dst=roi)
+
+
+def blend_circle(img, c, r, color, alpha):
+    h, w = img.shape[:2]
+    r = int(r)
+    x0, y0, x1, y1 = max(0, int(c[0]) - r), max(0, int(c[1]) - r), min(w, int(c[0]) + r + 1), min(h, int(c[1]) + r + 1)
+    if x1 <= x0 or y1 <= y0 or r <= 0:
+        return
+    roi = img[y0:y1, x0:x1]
+    mask = np.zeros(roi.shape[:2], np.uint8)
+    cv2.circle(mask, (int(c[0]) - x0, int(c[1]) - y0), r, 255, -1, cv2.LINE_AA)
+    a = (mask.astype(np.float32) / 255 * alpha)[..., None]
+    roi[:] = (roi * (1 - a) + np.array(color, np.float32) * a).astype(np.uint8)
+
+
+def draw_button(img, rect, label, active=False, hover=False, scale=0.6):
+    x0, y0, x1, y1 = [int(v) for v in rect]
+    blend_rect(img, x0, y0, x1, y1, (0, 200, 255) if active else (45, 45, 45), 0.75)
+    cv2.rectangle(img, (x0, y0), (x1, y1), (255, 255, 255) if hover else (20, 20, 20), 3 if hover else 1)
+    tw, th = cv2.getTextSize(label, FONT, scale, 2)[0]
+    cv2.putText(img, label, ((x0 + x1 - tw) // 2, (y0 + y1 + th) // 2), FONT, scale,
+                (20, 20, 20) if active else (240, 240, 240), 2, cv2.LINE_AA)
+
+
+def progress_ring(img, c, r, frac, color=(0, 255, 255)):
+    r = int(r)
+    cv2.circle(img, (int(c[0]), int(c[1])), r, (60, 60, 60), max(3, r // 6), cv2.LINE_AA)
+    cv2.ellipse(img, (int(c[0]), int(c[1])), (r, r), -90, 0, 360 * frac, color, max(3, r // 6), cv2.LINE_AA)
+
+
+def dim(img, alpha=0.55):
+    img[:] = (img * (1 - alpha)).astype(np.uint8)
+
+
+class Scores:
+    """Skor tertinggi, disimpan di skor.json."""
+
+    def __init__(self, path=os.path.join(HERE, "skor.json")):
+        self.path = path
+        try:
+            with open(path) as f:
+                self.data = json.load(f)
+        except (OSError, ValueError):
+            self.data = {}
+
+    def best(self, key):
+        return self.data.get(key, 0)
+
+    def submit(self, key, value):
+        """Simpan kalau rekor baru. Kembalikan True kalau rekor baru."""
+        if value <= self.best(key):
+            return False
+        self.data[key] = value
+        try:
+            with open(self.path, "w") as f:
+                json.dump(self.data, f, indent=2)
+        except OSError:
+            pass
+        return True
+
+
+class Game:
+    NAME = ""
+    HELP = []
+
+    def __init__(self, sfx=None, scores=None):
+        self.sfx = sfx or (lambda event: None)
+        self.scores = scores or Scores()
+        self.top = 60
+        self.w, self.h = 1280, 720
+
+    def enter(self, now):
+        pass
+
+    def update(self, hands, labels, now, dt, w, h):
+        pass
+
+    def draw(self, img, now):
+        pass
+
+    def draw_ui(self, img, now, hover=None):
+        for label, rect in self.buttons(img.shape[1], img.shape[0]):
+            draw_button(img, rect, label.split(":")[-1], hover=label == hover, scale=0.7 * ui_scale(img.shape[1]))
+
+    def buttons(self, w, h):
+        return []
+
+    def click(self, label, now):
+        pass
+
+    def center_buttons(self, labels, w, h, y_frac=0.68, bw=260, bh=52):
+        s = ui_scale(w)
+        bw, bh, gap = int(bw * s), int(bh * s), int(14 * s)
+        total = len(labels) * bw + (len(labels) - 1) * gap
+        x = (w - total) // 2
+        y = int(h * y_frac)
+        return [(lab, (x + i * (bw + gap), y, x + i * (bw + gap) + bw, y + bh)) for i, lab in enumerate(labels)]
+
+
+# ---------------------------------------------------------------------
+# POTONG BUAH
+# ---------------------------------------------------------------------
+
+SPR, SC, SR_ = 160, 80, 64  # ukuran sprite, titik tengah, jari-jari buah di sprite
+
+BUAH = {
+    "SEMANGKA": dict(kulit=(40, 150, 50), gelap=(20, 90, 25), isi=(70, 60, 235), tepi=(200, 240, 210), skala=1.25),
+    "JERUK":    dict(kulit=(0, 150, 255), gelap=(0, 105, 200), isi=(70, 190, 255), tepi=(170, 230, 255), skala=0.95),
+    "APEL":     dict(kulit=(45, 45, 215), gelap=(30, 30, 140), isi=(185, 235, 245), tepi=(60, 60, 220), skala=0.95),
+    "KIWI":     dict(kulit=(55, 95, 130), gelap=(35, 65, 90), isi=(70, 200, 120), tepi=(150, 235, 200), skala=0.85),
+    "NANAS":    dict(kulit=(30, 165, 235), gelap=(20, 110, 170), isi=(100, 225, 250), tepi=(170, 245, 255), skala=1.1),
+}
+
+
+def _lighter(c, k=0.5):
+    return tuple(int(v + (255 - v) * k) for v in c)
+
+
+def _circle_mask():
+    m = np.zeros((SPR, SPR), np.uint8)
+    cv2.circle(m, (SC, SC), SR_, 255, -1, cv2.LINE_AA)
+    return m
+
+
+def make_fruit(kind):
+    k = BUAH[kind]
+    s = np.zeros((SPR, SPR, 4), np.uint8)
+    A = (255,)
+    cv2.circle(s, (SC, SC), SR_, k["kulit"] + A, -1, cv2.LINE_AA)
+    rng = random.Random(kind)
+    if kind == "SEMANGKA":
+        for dx in (-44, -16, 14, 42):
+            pts = np.array([(SC + dx + int(6 * math.sin(y / 9)), SC - SR_ + y) for y in range(0, 2 * SR_, 4)], np.int32)
+            cv2.polylines(s, [pts], False, k["gelap"] + A, 9, cv2.LINE_AA)
+    elif kind in ("JERUK", "KIWI"):
+        for _ in range(60):
+            a, r = rng.uniform(0, 6.3), rng.uniform(0, SR_ - 4)
+            cv2.circle(s, (int(SC + r * math.cos(a)), int(SC + r * math.sin(a))), 1, k["gelap"] + A, -1)
+    elif kind == "NANAS":
+        for d in range(-SR_ * 2, SR_ * 2, 16):
+            cv2.line(s, (SC + d - SR_, SC - SR_), (SC + d + SR_, SC + SR_), k["gelap"] + A, 3, cv2.LINE_AA)
+            cv2.line(s, (SC + d + SR_, SC - SR_), (SC + d - SR_, SC + SR_), k["gelap"] + A, 3, cv2.LINE_AA)
+    cm = _circle_mask()
+    s[..., 3] = np.minimum(s[..., 3], cm)
+    cv2.circle(s, (SC, SC), SR_, k["gelap"] + A, 3, cv2.LINE_AA)
+    if kind == "APEL":
+        cv2.line(s, (SC, SC - SR_ + 6), (SC + 6, SC - SR_ - 12), (40, 70, 100, 255), 5, cv2.LINE_AA)
+        cv2.ellipse(s, (SC + 20, SC - SR_ - 6), (14, 7), -25, 0, 360, (60, 170, 60, 255), -1, cv2.LINE_AA)
+    if kind == "NANAS":
+        for ang in (-40, -20, 0, 20, 40):
+            a = math.radians(ang - 90)
+            tip = (int(SC + math.cos(a) * 30), int(SC - SR_ + 4 + math.sin(a) * 30))
+            pts = np.array([(SC - 7, SC - SR_ + 8), tip, (SC + 7, SC - SR_ + 8)], np.int32)
+            cv2.fillPoly(s, [pts], (50, 160, 60, 255), cv2.LINE_AA)
+    cv2.ellipse(s, (SC - 22, SC - 24), (14, 9), -40, 0, 360, _lighter(k["kulit"], 0.6) + A, -1, cv2.LINE_AA)
+    return s
+
+
+def make_inside(kind):
+    k = BUAH[kind]
+    s = np.zeros((SPR, SPR, 4), np.uint8)
+    A = (255,)
+    cv2.circle(s, (SC, SC), SR_, k["kulit"] + A, -1, cv2.LINE_AA)
+    cv2.circle(s, (SC, SC), int(SR_ * 0.9), k["tepi"] + A, -1, cv2.LINE_AA)
+    cv2.circle(s, (SC, SC), int(SR_ * 0.8), k["isi"] + A, -1, cv2.LINE_AA)
+    rng = random.Random(kind + "isi")
+    if kind == "SEMANGKA":
+        for _ in range(14):
+            a, r = rng.uniform(0, 6.3), rng.uniform(10, SR_ * 0.6)
+            cv2.ellipse(s, (int(SC + r * math.cos(a)), int(SC + r * math.sin(a))), (3, 6), math.degrees(a), 0, 360,
+                        (25, 25, 25, 255), -1, cv2.LINE_AA)
+    elif kind == "JERUK":
+        for i in range(10):
+            a = i * math.pi / 5
+            cv2.line(s, (SC, SC), (int(SC + math.cos(a) * SR_ * 0.8), int(SC + math.sin(a) * SR_ * 0.8)),
+                     k["tepi"] + A, 2, cv2.LINE_AA)
+    elif kind == "KIWI":
+        cv2.ellipse(s, (SC, SC), (14, 10), 0, 0, 360, (225, 245, 240, 255), -1, cv2.LINE_AA)
+        for i in range(18):
+            a = i * math.pi / 9
+            cv2.circle(s, (int(SC + math.cos(a) * 26), int(SC + math.sin(a) * 26)), 2, (25, 25, 25, 255), -1)
+    elif kind == "APEL":
+        for i in range(5):
+            a = i * 2 * math.pi / 5 - math.pi / 2
+            cv2.ellipse(s, (int(SC + math.cos(a) * 12), int(SC + math.sin(a) * 12)), (6, 3), math.degrees(a), 0, 360,
+                        (40, 70, 110, 255), -1, cv2.LINE_AA)
+    elif kind == "NANAS":
+        cv2.circle(s, (SC, SC), 14, _lighter(k["isi"], 0.5) + A, -1, cv2.LINE_AA)
+    cv2.circle(s, (SC, SC), SR_, k["gelap"] + A, 3, cv2.LINE_AA)
+    return s
+
+
+def make_bomb():
+    s = np.zeros((SPR, SPR, 4), np.uint8)
+    cv2.circle(s, (SC, SC + 6), SR_ - 6, (35, 35, 35, 255), -1, cv2.LINE_AA)
+    cv2.ellipse(s, (SC - 18, SC - 14), (14, 9), -40, 0, 360, (110, 110, 110, 255), -1, cv2.LINE_AA)
+    cv2.rectangle(s, (SC - 10, SC - SR_ + 2), (SC + 10, SC - SR_ + 16), (90, 90, 90, 255), -1)
+    cv2.ellipse(s, (SC + 14, SC - SR_), (14, 12), 0, 180, 300, (60, 110, 160, 255), 4, cv2.LINE_AA)
+    text(s, "X", (SC - 12, SC + 22), 1.2, (60, 60, 230), 3)
+    s[..., 3] = np.where(s[..., :3].max(axis=2) > 0, 255, s[..., 3])
+    return s
+
+
+BOM_SUMBU = (SC + 26, SC - SR_ - 4)  # ujung sumbu bom di sprite
+
+
+def half_sprite(inside, nx, ny, side):
+    yy, xx = np.mgrid[0:SPR, 0:SPR]
+    keep = ((xx - SC) * nx + (yy - SC) * ny) * side > 0
+    out = inside.copy()
+    out[..., 3] = np.where(keep, out[..., 3], 0)
+    return out
+
+
+class Potong(Game):
+    NAME = "POTONG"
+    HELP = ["POTONG BUAH: ayunkan telunjuk dengan cepat untuk menebas buah | jangan kena BOM",
+            "Buah jatuh tanpa ditebas = nyawa berkurang | tebas 3+ buah dalam sekali ayun = COMBO"]
+
+    def __init__(self, sfx=None, scores=None):
+        super().__init__(sfx, scores)
+        self.whole = {k: make_fruit(k) for k in BUAH}
+        self.inside = {k: make_inside(k) for k in BUAH}
+        self.bomb = make_bomb()
+        self.reset(0.0)
+
+    def enter(self, now):
+        self.reset(now)
+
+    def reset(self, now):
+        self.state, self.t0, self.start = "siap", now, now
+        self.score, self.lives = 0, 3
+        self.fruits, self.halves, self.particles, self.splats, self.popups = [], [], [], [], []
+        self.trails = {}
+        self.next_spawn = now + 2.0
+        self.combo, self.last_slice = 0, 0.0
+        self.flash_until = 0.0
+        self.new_best = False
+
+    def buttons(self, w, h):
+        return self.center_buttons(["MAIN LAGI"], w, h) if self.state == "selesai" else []
+
+    def click(self, label, now):
+        if label == "MAIN LAGI":
+            self.reset(now)
+
+    def _game_over(self, now):
+        self.state, self.t0 = "selesai", now
+        self.new_best = self.scores.submit("potong", self.score)
+
+    def update(self, hands, labels, now, dt, w, h):
+        self.w, self.h = w, h
+        dt = min(max(dt, 0.0), 0.05)
+        g = 1.3 * h
+
+        # Pedang = ujung telunjuk tiap tangan
+        keys = labels if len(set(labels)) == len(labels) and all(labels) else [str(i) for i in range(len(hands))]
+        for p, key in zip(hands, keys):
+            tr = self.trails.setdefault(key, [])
+            tr.append((now, p[8][0], p[8][1]))
+            while tr and now - tr[0][0] > 0.15:
+                tr.pop(0)
+            if self.state == "main" and len(tr) >= 2:
+                (t0, x0, y0), (t1, x1, y1) = tr[-2], tr[-1]
+                L = math.hypot(x1 - x0, y1 - y0)
+                if t1 > t0 and 0 < L < 0.4 * w and L / (t1 - t0) > 0.9 * h:
+                    self._slice((x0, y0), (x1, y1), now)
+        for k in list(self.trails):
+            if k not in keys:
+                del self.trails[k]
+
+        if self.state == "siap" and now - self.t0 > 2.0:
+            self.state, self.start, self.next_spawn = "main", now, now
+
+        if self.state == "main":
+            if now >= self.next_spawn:
+                self._spawn(now)
+            if self.combo and now - self.last_slice > 0.3:
+                if self.combo >= 3:
+                    self.score += self.combo
+                    self.popups.append((f"COMBO x{self.combo}  +{self.combo}", w / 2, h * 0.45, now, (0, 255, 255)))
+                    self.sfx("combo")
+                self.combo = 0
+
+        keep = []
+        for f in self.fruits:
+            f["vy"] += g * dt
+            f["x"] += f["vx"] * dt
+            f["y"] += f["vy"] * dt
+            f["angle"] += f["spin"] * dt
+            if f["vy"] > 0 and f["y"] - f["r"] > h:
+                if f["kind"] != "BOM" and self.state == "main":
+                    self.lives -= 1
+                    self.sfx("lewat")
+                    self.popups.append(("X", f["x"], h - 40, now, (60, 60, 255)))
+                    if self.lives <= 0:
+                        self._game_over(now)
+                continue
+            keep.append(f)
+        self.fruits = keep
+        for hf in self.halves:
+            hf["vy"] += g * dt
+            hf["x"] += hf["vx"] * dt
+            hf["y"] += hf["vy"] * dt
+            hf["angle"] += hf["spin"] * dt
+        self.halves = [hf for hf in self.halves if hf["y"] - hf["r"] < h]
+        for pt in self.particles:
+            pt[3] += g * 0.6 * dt
+            pt[0] += pt[2] * dt
+            pt[1] += pt[3] * dt
+        self.particles = [pt for pt in self.particles if now - pt[6] < 0.8]
+        self.splats = [sp for sp in self.splats if now - sp[4] < 1.5]
+        self.popups = [pp for pp in self.popups if now - pp[3] < 1.0]
+
+    def _spawn(self, now):
+        el = now - self.start
+        w, h, g = self.w, self.h, 1.3 * self.h
+        for _ in range(random.randint(1, min(4, 1 + int(el // 15)))):
+            kind = "BOM" if random.random() < min(0.3, 0.1 + el / 300) else random.choice(list(BUAH))
+            r = 0.065 * h * (BUAH[kind]["skala"] if kind != "BOM" else 1.0)
+            x = random.uniform(0.2 * w, 0.8 * w)
+            y = h + r
+            peak = random.uniform(0.15 * h, 0.45 * h)
+            vy = -math.sqrt(2 * g * (y - peak))
+            vx = (w / 2 - x) * random.uniform(0.2, 0.6) + random.uniform(-0.08, 0.08) * w
+            self.fruits.append({"kind": kind, "x": x, "y": y, "vx": vx, "vy": vy, "r": r,
+                                "angle": random.uniform(0, 6.3), "spin": random.uniform(-3, 3)})
+        self.next_spawn = now + max(0.7, 1.6 - el / 60) * random.uniform(0.8, 1.2)
+
+    def _slice(self, a, b, now):
+        L = dist(a, b) or 1.0
+        nx, ny = -(b[1] - a[1]) / L, (b[0] - a[0]) / L
+        for f in list(self.fruits):
+            if seg_point_dist(a, b, (f["x"], f["y"])) >= f["r"]:
+                continue
+            self.fruits.remove(f)
+            if f["kind"] == "BOM":
+                self.flash_until = now + 0.5
+                for _ in range(30):
+                    ang, sp = random.uniform(0, 6.3), random.uniform(0.2, 0.8) * self.h
+                    self.particles.append([f["x"], f["y"], math.cos(ang) * sp, math.sin(ang) * sp,
+                                           random.choice([(0, 120, 255), (30, 30, 30), (0, 220, 255)]), 6, now])
+                self.sfx("bom")
+                self._game_over(now)
+                return
+            # Dua belahan terbang menjauh tegak lurus garis tebasan
+            ca, sa = math.cos(-f["angle"]), math.sin(-f["angle"])
+            snx, sny = nx * ca - ny * sa, nx * sa + ny * ca
+            for side in (1, -1):
+                sep = side * 0.25 * self.h
+                self.halves.append({"sprite": half_sprite(self.inside[f["kind"]], snx, sny, side), "r": f["r"],
+                                    "x": f["x"], "y": f["y"], "vx": f["vx"] + nx * sep, "vy": f["vy"] + ny * sep,
+                                    "angle": f["angle"], "spin": f["spin"] + side * 2.5})
+            juice = BUAH[f["kind"]]["isi"]
+            for _ in range(14):
+                ang, sp = random.uniform(0, 6.3), random.uniform(0.1, 0.5) * self.h
+                self.particles.append([f["x"], f["y"], math.cos(ang) * sp, math.sin(ang) * sp, juice,
+                                       random.randint(3, 7), now])
+            self.splats.append((f["x"], f["y"], juice, f["r"] * 1.5, now))
+            self.score += 1
+            self.combo = self.combo + 1 if now - self.last_slice < 0.3 else 1
+            self.last_slice = now
+            self.sfx("potong")
+
+    def draw(self, img, now):
+        h, w = img.shape[:2]
+        s = ui_scale(w)
+        for x, y, color, r, t0 in self.splats:
+            blend_circle(img, (x, y), r, color, 0.45 * (1 - (now - t0) / 1.5))
+        for f in self.fruits:
+            spr = self.bomb if f["kind"] == "BOM" else self.whole[f["kind"]]
+            M = affine(f["r"] / SR_, f["angle"], (SC, SC), (f["x"], f["y"]))
+            blend_rgba(img, spr, M)
+            if f["kind"] == "BOM":  # percikan api di ujung sumbu
+                fx, fy = M @ np.array([BOM_SUMBU[0], BOM_SUMBU[1], 1.0], np.float32)
+                for _ in range(4):
+                    cv2.circle(img, (int(fx + random.uniform(-6, 6)), int(fy + random.uniform(-6, 6))),
+                               random.randint(2, 5), random.choice([(0, 220, 255), (0, 140, 255), (255, 255, 255)]), -1)
+        for hf in self.halves:
+            blend_rgba(img, hf["sprite"], affine(hf["r"] / SR_, hf["angle"], (SC, SC), (hf["x"], hf["y"])))
+        for x, y, vx, vy, color, size, t0 in self.particles:
+            cv2.circle(img, (int(x), int(y)), max(1, int(size * (1 - (now - t0) / 0.8))), color, -1, cv2.LINE_AA)
+
+        for tr in self.trails.values():  # jejak pedang bercahaya
+            pts = [(int(x), int(y)) for _, x, y in tr]
+            for i in range(1, len(pts)):
+                k = i / len(pts)
+                cv2.line(img, pts[i - 1], pts[i], (255, 230, 150), max(2, int(14 * k * s)), cv2.LINE_AA)
+                cv2.line(img, pts[i - 1], pts[i], (255, 255, 255), max(1, int(6 * k * s)), cv2.LINE_AA)
+
+        for msg, x, y, t0, color in self.popups:
+            k = (now - t0) / 1.0
+            text_center(img, msg, x, y - 40 * k * s, 1.0 * s, color, 2)
+
+        # Skor & nyawa
+        y = self.top + int(46 * s)
+        text_center(img, f"SKOR {self.score}", w / 2, y, 1.2 * s, (255, 255, 255), 3)
+        for i in range(3):
+            cx, cy = int(w / 2 + (150 + i * 36) * s), int(y - 12 * s)
+            color = (80, 230, 80) if i < self.lives else (60, 60, 255)
+            if i < self.lives:
+                cv2.circle(img, (cx, cy), int(12 * s), color, -1, cv2.LINE_AA)
+            else:
+                cv2.line(img, (cx - int(11 * s), cy - int(11 * s)), (cx + int(11 * s), cy + int(11 * s)), color, 4)
+                cv2.line(img, (cx - int(11 * s), cy + int(11 * s)), (cx + int(11 * s), cy - int(11 * s)), color, 4)
+
+        if now < self.flash_until:
+            k = (self.flash_until - now) / 0.5
+            cv2.addWeighted(img, 1 - 0.8 * k, np.full_like(img, 255), 0.8 * k, 0, dst=img)
+        if self.state == "siap":
+            text_center(img, "SIAP?" if now - self.t0 < 1.2 else "MULAI!", w / 2, h * 0.5, 2.2 * s, (0, 255, 255), 5)
+        elif self.state == "selesai":
+            dim(img, 0.5)
+            text_center(img, "PERMAINAN SELESAI", w / 2, h * 0.38, 1.4 * s, (255, 255, 255), 3)
+            text_center(img, f"SKOR: {self.score}", w / 2, h * 0.5, 1.6 * s, (0, 255, 255), 4)
+            best = "REKOR BARU!" if self.new_best else f"TERBAIK: {self.scores.best('potong')}"
+            text_center(img, best, w / 2, h * 0.6, 0.9 * s, (80, 230, 80) if self.new_best else (220, 220, 220), 2)
+
+
+# ---------------------------------------------------------------------
+# RITME MUSIK
+# ---------------------------------------------------------------------
+
+# (nama, tingkat, tempo BPM, not:ketukan). Semua melodi bebas hak cipta (public domain).
+LAGU = [
+    ("TWINKLE TWINKLE", "Mudah", 96,
+     "C4:1 C4:1 G4:1 G4:1 A4:1 A4:1 G4:2 F4:1 F4:1 E4:1 E4:1 D4:1 D4:1 C4:2 "
+     "G4:1 G4:1 F4:1 F4:1 E4:1 E4:1 D4:2 G4:1 G4:1 F4:1 F4:1 E4:1 E4:1 D4:2 "
+     "C4:1 C4:1 G4:1 G4:1 A4:1 A4:1 G4:2 F4:1 F4:1 E4:1 E4:1 D4:1 D4:1 C4:2"),
+    ("FRERE JACQUES", "Mudah", 100,
+     "C4:1 D4:1 E4:1 C4:1 C4:1 D4:1 E4:1 C4:1 E4:1 F4:1 G4:2 E4:1 F4:1 G4:2 "
+     "G4:0.5 A4:0.5 G4:0.5 F4:0.5 E4:1 C4:1 G4:0.5 A4:0.5 G4:0.5 F4:0.5 E4:1 C4:1 "
+     "C4:1 G3:1 C4:2 C4:1 G3:1 C4:2"),
+    ("HAPPY BIRTHDAY", "Sedang", 90,
+     "G4:0.5 G4:0.5 A4:1 G4:1 C5:1 B4:2 G4:0.5 G4:0.5 A4:1 G4:1 D5:1 C5:2 "
+     "G4:0.5 G4:0.5 G5:1 E5:1 C5:1 B4:1 A4:2 F5:0.5 F5:0.5 E5:1 C5:1 D5:1 C5:2"),
+    ("ODE TO JOY", "Sedang", 100,
+     "E4:1 E4:1 F4:1 G4:1 G4:1 F4:1 E4:1 D4:1 C4:1 C4:1 D4:1 E4:1 E4:1.5 D4:0.5 D4:2 "
+     "E4:1 E4:1 F4:1 G4:1 G4:1 F4:1 E4:1 D4:1 C4:1 C4:1 D4:1 E4:1 D4:1.5 C4:0.5 C4:2"),
+    ("FUR ELISE", "Sulit", 72,
+     "E5:0.5 D#5:0.5 E5:0.5 D#5:0.5 E5:0.5 B4:0.5 D5:0.5 C5:0.5 A4:1.5 C4:0.5 E4:0.5 A4:0.5 B4:1.5 "
+     "E4:0.5 G#4:0.5 B4:0.5 C5:1.5 E4:0.5 E5:0.5 D#5:0.5 E5:0.5 D#5:0.5 E5:0.5 B4:0.5 D5:0.5 C5:0.5 "
+     "A4:1.5 C4:0.5 E4:0.5 A4:0.5 B4:1.5 E4:0.5 C5:0.5 B4:0.5 A4:2"),
+]
+NADA = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+WARNA_JALUR = [(255, 140, 60), (90, 220, 90), (60, 200, 255), (210, 90, 255)]
+TURUN = 2.0          # detik not jatuh dari atas sampai garis
+PAS, BAGUS = 0.09, 0.18  # jendela waktu PERFECT dan GOOD (detik)
+
+
+def note_midi(n):
+    acc = 1 if len(n) > 2 and n[1] == "#" else 0
+    return 12 * (int(n[1 + acc:]) + 1) + NADA[n[0]] + acc
+
+
+def build_chart(bpm, notes_str):
+    beat, notes = 0.0, []
+    for tok in notes_str.split():
+        name, dur = tok.split(":")
+        notes.append({"t": beat * 60 / bpm, "midi": note_midi(name), "name": name, "judged": None})
+        beat += float(dur)
+    pitches = sorted({n["midi"] for n in notes})
+    for n in notes:  # nada rendah di jalur kiri, nada tinggi di kanan
+        n["lane"] = min(3, pitches.index(n["midi"]) * 4 // len(pitches))
+    return notes
+
+
+class Ritme(Game):
+    NAME = "RITME"
+    HELP = ["RITME: masukkan telunjuk ke kotak jalur tepat saat not sampai di garis",
+            "PERFECT = paling pas | GOOD = hampir | not lewat = MISS | combo menambah skor"]
+
+    def __init__(self, sfx=None, scores=None, get_synth=None, sound_on=None):
+        super().__init__(sfx, scores)
+        self.get_synth = get_synth or (lambda: None)
+        self.sound_on = sound_on or (lambda: True)
+        self.state = "pilih"
+        self.song = 0
+
+    def enter(self, now):
+        self.state = "pilih"
+        self.get_synth()  # siapkan suara lebih awal
+
+    def start(self, idx, now):
+        self.song = idx
+        name, level, bpm, notes = LAGU[idx]
+        self.notes = build_chart(bpm, notes)
+        self.start_t = now + 3.0
+        self.state = "main"
+        self.score = self.combo = self.max_combo = 0
+        self.counts = {"PERFECT": 0, "GOOD": 0, "MISS": 0}
+        self.prev_inside = [False] * 4
+        self.flash = [0.0] * 4
+        self.popups = []
+        self.last_tick = None
+
+    def geometry(self, w, h):
+        x0, x1 = 0.22 * w, 0.78 * w
+        return x0, x1, (x1 - x0) / 4, self.top + 0.09 * h, 0.75 * h, 0.06 * h  # x0, x1, lebar jalur, atas, garis, tinggi kotak
+
+    def buttons(self, w, h):
+        s = ui_scale(w)
+        if self.state == "pilih":
+            bw, bh, gap = int(420 * s), int(50 * s), int(10 * s)
+            y0 = int(self.top + 0.16 * h)
+            return [(f"LAGU:{i}:{name}", ((w - bw) // 2, y0 + i * (bh + gap), (w + bw) // 2, y0 + i * (bh + gap) + bh))
+                    for i, (name, _, _, _) in enumerate(LAGU)]
+        if self.state == "hasil":
+            return self.center_buttons(["MAIN LAGI", "PILIH LAGU"], w, h, 0.74)
+        return []
+
+    def click(self, label, now):
+        if label.startswith("LAGU:"):
+            self.start(int(label.split(":")[1]), now)
+        elif label == "MAIN LAGI":
+            self.start(self.song, now)
+        elif label == "PILIH LAGU":
+            self.state = "pilih"
+
+    def _judge(self, n, kind, now):
+        n["judged"] = kind
+        self.counts[kind] += 1
+        if kind == "MISS":
+            self.combo = 0
+        else:
+            self.combo += 1
+            self.max_combo = max(self.max_combo, self.combo)
+            self.score += int((300 if kind == "PERFECT" else 100) * (1 + min(self.combo, 40) / 40))
+            synth = self.get_synth()
+            if synth is not None and self.sound_on():
+                synth.play(n["midi"], 0.9)
+        self.popups.append((kind, n["lane"], now))
+
+    def update(self, hands, labels, now, dt, w, h):
+        self.w, self.h = w, h
+        if self.state != "main":
+            return
+        t = now - self.start_t
+        if t < 0:
+            tick = math.ceil(-t)
+            if tick != self.last_tick:
+                self.last_tick = tick
+                self.sfx("hitung")
+        x0, x1, lw, top, hit_y, box_h = self.geometry(w, h)
+        inside = [False] * 4
+        for p in hands:
+            x, y = p[8]
+            if x0 <= x < x1 and abs(y - hit_y) <= box_h:
+                inside[int((x - x0) // lw)] = True
+        for lane in range(4):
+            if inside[lane] and not self.prev_inside[lane]:  # telunjuk baru masuk kotak
+                self.flash[lane] = now
+                cands = [n for n in self.notes if n["lane"] == lane and n["judged"] is None and abs(n["t"] - t) <= BAGUS]
+                if cands:
+                    n = min(cands, key=lambda q: abs(q["t"] - t))
+                    self._judge(n, "PERFECT" if abs(n["t"] - t) <= PAS else "GOOD", now)
+        self.prev_inside = inside
+        for n in self.notes:
+            if n["judged"] is None and t - n["t"] > BAGUS:
+                self._judge(n, "MISS", now)
+        self.popups = [pp for pp in self.popups if now - pp[2] < 0.6]
+        if t > self.notes[-1]["t"] + 1.5:
+            self.state = "hasil"
+            total = len(self.notes)
+            self.acc = (self.counts["PERFECT"] + 0.5 * self.counts["GOOD"]) / total
+            self.grade = "S" if self.acc >= 0.95 else "A" if self.acc >= 0.85 else "B" if self.acc >= 0.7 else "C" if self.acc >= 0.5 else "D"
+            self.new_best = self.scores.submit(f"ritme:{LAGU[self.song][0]}", self.score)
+            self.sfx("menang" if self.acc >= 0.7 else "seri")
+
+    def draw(self, img, now):
+        h, w = img.shape[:2]
+        s = ui_scale(w)
+        if self.state == "pilih":
+            dim(img, 0.45)
+            text_center(img, "PILIH LAGU", w / 2, self.top + 0.11 * h, 1.3 * s, (0, 255, 255), 3)
+            return
+        if self.state == "hasil":
+            dim(img, 0.55)
+            name = LAGU[self.song][0]
+            text_center(img, name, w / 2, self.top + 0.1 * h, 1.0 * s, (255, 255, 255), 2)
+            text_center(img, self.grade, w / 2, self.top + 0.28 * h, 3.0 * s, (0, 255, 255), 7)
+            text_center(img, f"SKOR {self.score}   AKURASI {self.acc * 100:.0f}%   COMBO {self.max_combo}",
+                        w / 2, self.top + 0.38 * h, 0.8 * s, (255, 255, 255), 2)
+            c = self.counts
+            text_center(img, f"PERFECT {c['PERFECT']}   GOOD {c['GOOD']}   MISS {c['MISS']}", w / 2,
+                        self.top + 0.45 * h, 0.7 * s, (200, 200, 200), 2)
+            best = "REKOR BARU!" if self.new_best else f"TERBAIK: {self.scores.best('ritme:' + name)}"
+            text_center(img, best, w / 2, self.top + 0.52 * h, 0.8 * s, (80, 230, 80) if self.new_best else (220, 220, 220), 2)
+            return
+
+        t = now - self.start_t
+        x0, x1, lw, top, hit_y, box_h = self.geometry(w, h)
+        blend_rect(img, x0, top, x1, hit_y + box_h, (20, 20, 20), 0.45)
+        for i in range(1, 4):
+            cv2.line(img, (int(x0 + i * lw), int(top)), (int(x0 + i * lw), int(hit_y + box_h)), (90, 90, 90), 1)
+        for lane in range(4):  # kotak pukul
+            bx0, bx1 = int(x0 + lane * lw + 4), int(x0 + (lane + 1) * lw - 4)
+            k = max(0.0, 1 - (now - self.flash[lane]) / 0.2)
+            if k > 0:
+                blend_rect(img, bx0, hit_y - box_h, bx1, hit_y + box_h, WARNA_JALUR[lane], 0.6 * k)
+            cv2.rectangle(img, (bx0, int(hit_y - box_h)), (bx1, int(hit_y + box_h)), WARNA_JALUR[lane], 2)
+        cv2.line(img, (int(x0), int(hit_y)), (int(x1), int(hit_y)), (255, 255, 255), 2)
+
+        nh = max(10, int(0.035 * h))
+        for n in self.notes:
+            if n["judged"] is not None:
+                continue
+            dt_ = n["t"] - t
+            if not -BAGUS <= dt_ <= TURUN:
+                continue
+            y = hit_y - dt_ / TURUN * (hit_y - top)
+            lane = n["lane"]
+            nx0, nx1 = int(x0 + lane * lw + 8), int(x0 + (lane + 1) * lw - 8)
+            cv2.rectangle(img, (nx0, int(y - nh / 2)), (nx1, int(y + nh / 2)), WARNA_JALUR[lane], -1)
+            cv2.rectangle(img, (nx0, int(y - nh / 2)), (nx1, int(y + nh / 2)), (255, 255, 255), 2)
+            text_center(img, n["name"], (nx0 + nx1) / 2, y + 6 * s, 0.5 * s, (255, 255, 255), 1)
+
+        for kind, lane, t0 in self.popups:
+            k = (now - t0) / 0.6
+            color = {"PERFECT": (0, 255, 255), "GOOD": (80, 230, 80), "MISS": (60, 60, 255)}[kind]
+            text_center(img, kind, x0 + (lane + 0.5) * lw, hit_y - box_h - 10 - 30 * k * s, 0.7 * s, color, 2)
+
+        text_center(img, f"SKOR {self.score}", w / 2, self.top + int(36 * s), 1.0 * s, (255, 255, 255), 2)
+        if self.combo >= 3:
+            text_center(img, f"{self.combo} COMBO", w / 2, top + 0.25 * (hit_y - top), 1.1 * s, (0, 255, 255), 3)
+        prog = max(0.0, min(1.0, t / (self.notes[-1]["t"] + 1.0)))
+        cv2.rectangle(img, (int(x0), int(top) - 6), (int(x0 + (x1 - x0) * prog), int(top) - 2), (0, 255, 255), -1)
+        if t < 0:
+            text_center(img, str(math.ceil(-t)), w / 2, h * 0.45, 3.0 * s, (255, 255, 255), 7)
+
+    def draw_ui(self, img, now, hover=None):
+        s = ui_scale(img.shape[1])
+        for label, (bx0, by0, bx1, by1) in self.buttons(img.shape[1], img.shape[0]):
+            if label.startswith("LAGU:"):
+                i = int(label.split(":")[1])
+                name, level, _, _ = LAGU[i]
+                draw_button(img, (bx0, by0, bx1, by1), name, hover=label == hover, scale=0.65 * s)
+                info = f"{level}  |  terbaik {self.scores.best('ritme:' + name)}"
+                text(img, info, (bx1 + 12 * s, (by0 + by1) / 2 + 6 * s), 0.5 * s, (220, 220, 220), 1)
+            else:
+                draw_button(img, (bx0, by0, bx1, by1), label, hover=label == hover, scale=0.7 * s)
+
+
+# ---------------------------------------------------------------------
+# SUIT (batu-gunting-kertas)
+# ---------------------------------------------------------------------
+
+PILIHAN = ["BATU", "GUNTING", "KERTAS"]
+MENGALAHKAN = {"BATU": "GUNTING", "GUNTING": "KERTAS", "KERTAS": "BATU"}
+
+
+def classify_rps(p):
+    """Baca tangan: kepal = BATU, telunjuk + tengah = GUNTING, telapak terbuka = KERTAS."""
+    up = jari.fingers_up(p)
+    n = sum(up[1:])
+    if n == 0:
+        return "BATU"
+    if up[1] and up[2] and not up[3] and not up[4]:
+        return "GUNTING"
+    if n >= 3:
+        return "KERTAS"
+    return None
+
+
+def draw_rps_icon(img, kind, c, size, shake=0.0):
+    cx, cy = int(c[0]), int(c[1] + shake)
+    r = int(size / 2)
+    if kind == "BATU":
+        pts = np.array([(cx + int(r * f * math.cos(a)), cy + int(r * f * math.sin(a)))
+                        for a, f in zip(np.linspace(0, 2 * math.pi, 9)[:-1], (0.95, 0.8, 1.0, 0.85, 0.95, 0.75, 0.9, 0.85))],
+                       np.int32)
+        cv2.fillPoly(img, [pts], (125, 125, 135), cv2.LINE_AA)
+        cv2.polylines(img, [pts], True, (60, 60, 70), max(2, r // 15), cv2.LINE_AA)
+        cv2.ellipse(img, (cx - r // 3, cy - r // 3), (r // 4, r // 7), -30, 0, 360, (190, 190, 200), -1, cv2.LINE_AA)
+    elif kind == "KERTAS":
+        w2, h2 = int(r * 0.75), r
+        pts = np.array([(cx - w2, cy - h2), (cx + w2 - r // 4, cy - h2), (cx + w2, cy - h2 + r // 4),
+                        (cx + w2, cy + h2), (cx - w2, cy + h2)], np.int32)
+        cv2.fillPoly(img, [pts], (245, 245, 245), cv2.LINE_AA)
+        cv2.polylines(img, [pts], True, (150, 150, 150), 2, cv2.LINE_AA)
+        for i in range(1, 6):
+            y = cy - h2 + i * 2 * h2 // 6
+            cv2.line(img, (cx - w2 + r // 8, y), (cx + w2 - r // 8, y), (220, 170, 120), 2)
+    elif kind == "GUNTING":
+        for sx in (-1, 1):
+            cv2.line(img, (cx, cy), (cx + sx * int(r * 0.55), cy - r), (210, 210, 220), max(4, r // 6), cv2.LINE_AA)
+            cv2.line(img, (cx, cy), (cx - sx * int(r * 0.35), cy + int(r * 0.45)), (60, 60, 220), max(4, r // 8), cv2.LINE_AA)
+            cv2.circle(img, (cx - sx * int(r * 0.45), cy + int(r * 0.65)), int(r * 0.25), (60, 60, 220), max(3, r // 10), cv2.LINE_AA)
+        cv2.circle(img, (cx, cy), max(3, r // 10), (40, 40, 40), -1, cv2.LINE_AA)
+    else:
+        cv2.circle(img, (cx, cy), r, (80, 80, 80), -1, cv2.LINE_AA)
+        text_center(img, "?", cx, cy + r * 0.35, r / 30, (255, 255, 255), max(2, r // 12))
+
+
+class Suit(Game):
+    NAME = "SUIT"
+    HELP = ["SUIT: kepal = BATU | telunjuk + jari tengah = GUNTING | telapak terbuka = KERTAS",
+            "Ikuti hitungan BATU... GUNTING... KERTAS! lalu tahan tanganmu | pertama menang 3 = juara"]
+    KETUK = 0.6
+
+    def __init__(self, sfx=None, scores=None):
+        super().__init__(sfx, scores)
+        self.reset(0.0)
+
+    def enter(self, now):
+        self.reset(now)
+
+    def reset(self, now):
+        self.you = self.cpu = 0
+        self.round = 1
+        self.state, self.t0 = "tunggu", now
+        self.seen_since = None
+        self.tick = -1
+        self.votes = []
+        self.you_pick = self.cpu_pick = self.result = None
+        self.live = None
+        self.msg = None
+
+    def buttons(self, w, h):
+        return self.center_buttons(["MAIN LAGI"], w, h, 0.78) if self.state == "selesai" else []
+
+    def click(self, label, now):
+        if label == "MAIN LAGI":
+            self.reset(now)
+
+    def update(self, hands, labels, now, dt, w, h):
+        self.w, self.h = w, h
+        hand = max(hands, key=lambda p: dist(p[0], p[9])) if hands else None
+        self.live = classify_rps(hand) if hand else None
+        if self.state == "tunggu":
+            if hand is None:
+                self.seen_since = None
+            elif self.seen_since is None:
+                self.seen_since = now
+            elif now - self.seen_since > 0.6:
+                self.state, self.t0, self.tick, self.msg = "hitung", now, -1, None
+        elif self.state == "hitung":
+            k = int((now - self.t0) / self.KETUK)
+            if k != self.tick and k < 3:
+                self.tick = k
+                self.sfx("hitung")
+            if now - self.t0 >= 3 * self.KETUK:
+                self.state, self.t0, self.votes = "baca", now, []
+        elif self.state == "baca":
+            if self.live:
+                self.votes.append(self.live)
+            if now - self.t0 >= 0.4:
+                if not self.votes:
+                    self.state, self.seen_since = "tunggu", None
+                    self.msg = (now, "Tangan tidak terbaca, coba lagi")
+                    return
+                self.you_pick = Counter(self.votes).most_common(1)[0][0]
+                self.cpu_pick = random.choice(PILIHAN)
+                if self.you_pick == self.cpu_pick:
+                    self.result = "SERI"
+                    self.sfx("seri")
+                elif MENGALAHKAN[self.you_pick] == self.cpu_pick:
+                    self.result, self.you = "MENANG!", self.you + 1
+                    self.sfx("menang")
+                else:
+                    self.result, self.cpu = "KALAH", self.cpu + 1
+                    self.sfx("kalah")
+                self.state, self.t0 = "hasil", now
+        elif self.state == "hasil" and now - self.t0 > 2.2:
+            if self.you >= 3 or self.cpu >= 3:
+                self.state, self.t0 = "selesai", now
+                if self.you >= 3:
+                    self.scores.submit("suit_juara", self.scores.best("suit_juara") + 1)
+                self.sfx("menang" if self.you >= 3 else "kalah")
+            else:
+                self.round += 1
+                self.state, self.seen_since = "tunggu", None
+
+    def draw(self, img, now):
+        h, w = img.shape[:2]
+        s = ui_scale(w)
+        y = self.top + int(46 * s)
+        text_center(img, f"KAMU {self.you}  -  {self.cpu} KOMPUTER", w / 2, y, 1.1 * s, (255, 255, 255), 3)
+        text_center(img, f"RONDE {self.round}  |  pertama menang 3", w / 2, y + 30 * s, 0.6 * s, (210, 210, 210), 1)
+
+        size = 0.28 * h
+        left, right, cy = (0.25 * w, 0.5 * h), (0.75 * w, 0.5 * h), 0.5 * h
+        for (cx, _), title in ((left, "KAMU"), (right, "KOMPUTER")):
+            blend_rect(img, cx - size * 0.75, cy - size * 0.75, cx + size * 0.75, cy + size * 0.85, (25, 25, 25), 0.5)
+            text_center(img, title, cx, cy - size * 0.55, 0.8 * s, (255, 255, 255), 2)
+
+        if self.state in ("hasil", "selesai"):
+            draw_rps_icon(img, self.you_pick, left, size)
+            draw_rps_icon(img, self.cpu_pick, right, size)
+            text_center(img, self.you_pick, left[0], cy + size * 0.72, 0.8 * s, (0, 255, 255), 2)
+            text_center(img, self.cpu_pick, right[0], cy + size * 0.72, 0.8 * s, (0, 255, 255), 2)
+        else:
+            shake = math.sin((now - self.t0) / self.KETUK * 2 * math.pi) * size * 0.15 if self.state == "hitung" else 0
+            draw_rps_icon(img, self.live or "?", left, size * 0.8, shake)
+            draw_rps_icon(img, "BATU" if self.state == "hitung" else "?", right, size * 0.8, shake)
+            text_center(img, f"terbaca: {self.live or '-'}", left[0], cy + size * 0.72, 0.6 * s, (220, 220, 220), 1)
+
+        if self.state == "tunggu":
+            text_center(img, "Angkat tanganmu ke kamera...", w / 2, h * 0.86, 0.9 * s, (255, 255, 255), 2)
+            if self.msg and now - self.msg[0] < 2.5:
+                text_center(img, self.msg[1], w / 2, h * 0.92, 0.7 * s, (60, 200, 255), 2)
+        elif self.state == "hitung":
+            k = min(2, int((now - self.t0) / self.KETUK))
+            text_center(img, ["BATU...", "GUNTING...", "KERTAS!"][k], w / 2, h * 0.5 + 20 * s, 1.6 * s, (0, 255, 255), 4)
+        elif self.state == "hasil":
+            color = {"MENANG!": (80, 230, 80), "KALAH": (60, 60, 255), "SERI": (0, 220, 255)}[self.result]
+            text_center(img, self.result, w / 2, h * 0.5 + 20 * s, 1.8 * s, color, 5)
+        elif self.state == "selesai":
+            dim(img, 0.35)
+            win = self.you >= 3
+            text_center(img, "KAMU JUARA!" if win else "KOMPUTER MENANG", w / 2, h * 0.5 + 20 * s, 1.8 * s,
+                        (80, 230, 80) if win else (60, 60, 255), 5)
+            text_center(img, f"Total juara: {self.scores.best('suit_juara')}", w / 2, h * 0.62, 0.8 * s, (255, 255, 255), 2)
+
+
+# ---------------------------------------------------------------------
+# GAMBAR DI UDARA
+# ---------------------------------------------------------------------
+
+PALET = [("MERAH", (40, 40, 230)), ("ORANYE", (0, 140, 255)), ("KUNING", (0, 230, 255)), ("HIJAU", (60, 200, 60)),
+         ("BIRU", (230, 120, 30)), ("UNGU", (200, 60, 160)), ("PUTIH", (255, 255, 255)), ("HITAM", (20, 20, 20))]
+ALAT = ["HAPUS", "UKURAN", "BERSIH"]  # penghapus, ganti ukuran kuas, bersihkan semua
+UKURAN = [4, 8, 16, 28]
+
+
+class Gambar(Game):
+    NAME = "GAMBAR"
+    HELP = ["GAMBAR: hanya telunjuk tegak = menggambar | telunjuk + jari tengah = berhenti/pindah",
+            "Sentuh kotak di kiri untuk ganti warna/alat | telapak terbuka ditahan 1,5 detik = hapus semua"]
+
+    def __init__(self, sfx=None, scores=None):
+        super().__init__(sfx, scores)
+        self.canvas = self.mask = None
+        self.color, self.size, self.eraser = 0, 1, False
+        self.ptr = self.prev = None
+        self.prev_t = 0.0
+        self.pen = False
+        self.hovering = False
+        self.palm_since = None
+        self.palm_done = False
+        self.touched = None
+
+    def items(self):
+        return [f"WARNA:{i}" for i in range(len(PALET))] + ALAT
+
+    def buttons(self, w, h):
+        s = ui_scale(w)
+        size, gap = int(44 * s), int(8 * s)
+        avail = h - self.top - int(30 * s)
+        k = min(1.0, avail / (len(self.items()) * (size + gap)))
+        size, gap = int(size * k), int(gap * k)
+        x0, y0 = int(12 * s), self.top + int(14 * s)
+        return [(lab, (x0, y0 + i * (size + gap), x0 + size, y0 + i * (size + gap) + size))
+                for i, lab in enumerate(self.items())]
+
+    def click(self, label, now):
+        if label.startswith("WARNA:"):
+            self.color, self.eraser = int(label.split(":")[1]), False
+        elif label == "HAPUS":
+            self.eraser = not self.eraser
+        elif label == "UKURAN":
+            self.size = (self.size + 1) % len(UKURAN)
+        elif label == "BERSIH":
+            self.clear()
+        self.sfx("pilih")
+
+    def clear(self):
+        if self.mask is not None:
+            self.mask[:] = 0
+        self.sfx("hapus")
+
+    def thickness(self, w):
+        return max(2, int(UKURAN[self.size] * ui_scale(w)))
+
+    def update(self, hands, labels, now, dt, w, h):
+        self.w, self.h = w, h
+        if self.canvas is None or self.canvas.shape[:2] != (h, w):
+            self.canvas = np.zeros((h, w, 3), np.uint8)
+            self.mask = np.zeros((h, w), np.uint8)
+        # Tangan pengendali: utamakan tangan kanan, kalau tidak ada pakai tangan pertama
+        hand = None
+        for p, lab in zip(hands, labels):
+            if lab == "Right":
+                hand = p
+        if hand is None and hands:
+            hand = hands[0]
+        self.pen = self.hovering = False
+        if hand is None:
+            self.ptr = self.prev = None
+            self.palm_since = None
+            self.palm_done = False
+            return
+        up = jari.fingers_up(hand)
+        tip = hand[8]
+        if self.ptr is not None and dist(self.ptr, tip) < 0.15 * w:
+            self.ptr = (self.ptr[0] * 0.5 + tip[0] * 0.5, self.ptr[1] * 0.5 + tip[1] * 0.5)  # redam getaran
+        else:
+            self.ptr = tip
+
+        # Telapak terbuka ditahan = hapus semua
+        if sum(up[1:]) == 4:
+            if self.palm_since is None:
+                self.palm_since = now
+            elif now - self.palm_since > 1.5 and not self.palm_done:
+                self.clear()
+                self.palm_done = True
+            self.prev = None
+            return
+        self.palm_since, self.palm_done = None, False
+
+        # Sentuh palet: pilih warna / alat
+        over = None
+        for lab, (x0, y0, x1, y1) in self.buttons(w, h):
+            if x0 <= self.ptr[0] <= x1 and y0 <= self.ptr[1] <= y1:
+                over = lab
+        if over != self.touched and over is not None and up[1]:
+            self.click(over, now)
+        self.touched = over
+        if over is not None:
+            self.prev = None
+            return
+
+        self.pen = up[1] and not up[2] and not up[3] and not up[4]
+        self.hovering = up[1] and up[2]
+        if not self.pen:
+            self.prev = None
+            return
+        pt = (int(self.ptr[0]), int(self.ptr[1]))
+        th = self.thickness(w) * (3 if self.eraser else 1)
+        start = pt
+        if self.prev is not None and now - self.prev_t < 0.15 and dist(self.prev, pt) < 0.25 * w:
+            start = self.prev
+        if self.eraser:
+            cv2.line(self.mask, start, pt, 0, th, cv2.LINE_AA)
+        else:
+            cv2.line(self.canvas, start, pt, PALET[self.color][1], th, cv2.LINE_AA)
+            cv2.line(self.mask, start, pt, 255, th, cv2.LINE_AA)
+        self.prev, self.prev_t = pt, now
+
+    def draw(self, img, now):
+        if self.mask is None or self.mask.shape != img.shape[:2]:
+            return
+        a = (self.mask.astype(np.float32) / 255)[..., None]
+        img[:] = (img * (1 - a) + self.canvas * a).astype(np.uint8)
+
+    def draw_ui(self, img, now, hover=None):
+        s = ui_scale(img.shape[1])
+        for lab, (x0, y0, x1, y1) in self.buttons(img.shape[1], img.shape[0]):
+            selected = False
+            if lab.startswith("WARNA:"):
+                i = int(lab.split(":")[1])
+                cv2.rectangle(img, (x0, y0), (x1, y1), PALET[i][1], -1)
+                selected = i == self.color and not self.eraser
+            else:
+                blend_rect(img, x0, y0, x1, y1, (45, 45, 45), 0.8)
+                cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
+                if lab == "HAPUS":
+                    cv2.rectangle(img, (cx - (x1 - x0) // 4, cy - (y1 - y0) // 6), (cx + (x1 - x0) // 4, cy + (y1 - y0) // 6),
+                                  (200, 180, 255), -1)
+                    selected = self.eraser
+                elif lab == "UKURAN":
+                    cv2.circle(img, (cx, cy), max(2, self.thickness(img.shape[1]) // 2), (255, 255, 255), -1, cv2.LINE_AA)
+                elif lab == "BERSIH":
+                    cv2.line(img, (x0 + 8, y0 + 8), (x1 - 8, y1 - 8), (60, 60, 255), 3)
+                    cv2.line(img, (x0 + 8, y1 - 8), (x1 - 8, y0 + 8), (60, 60, 255), 3)
+            cv2.rectangle(img, (x0, y0), (x1, y1), (255, 255, 255) if selected or lab == hover else (30, 30, 30),
+                          4 if selected else 1)
+        if self.ptr is not None:
+            r = max(4, (self.thickness(img.shape[1]) * (3 if self.eraser else 1)) // 2)
+            pt = (int(self.ptr[0]), int(self.ptr[1]))
+            color = (255, 255, 255) if self.eraser else PALET[self.color][1]
+            if self.pen:
+                cv2.circle(img, pt, r, color, -1, cv2.LINE_AA)
+            cv2.circle(img, pt, r + 4, (255, 255, 255) if self.hovering else color, 2, cv2.LINE_AA)
+        if self.palm_since is not None and self.ptr is not None and not self.palm_done:
+            progress_ring(img, (self.ptr[0], self.ptr[1] - 40 * s), 26 * s,
+                          min(1.0, (now - self.palm_since) / 1.5), (60, 60, 255))
+
+
+GAME_CLASSES = {"POTONG": Potong, "RITME": Ritme, "SUIT": Suit, "GAMBAR": Gambar}

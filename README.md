@@ -90,7 +90,7 @@ python main.py
 ## Cara Penggunaan Fitur
 
 ### Mode
-Di atas layar ada 4 tombol mode: **FILTER**, **POKE**, **JARI**, **GITAR**. Untuk berganti mode, **klik tombolnya pakai mouse**, atau **arahkan jempol+telunjuk ke tombol lalu cubit** (tanpa menyentuh laptop).
+Di atas layar ada tombol mode: **FILTER**, **POKE**, **JARI**, **GITAR**, dan **GAME** (membuka pilihan permainan). Untuk berganti mode, **klik tombolnya pakai mouse**, atau **arahkan jempol+telunjuk ke tombol lalu cubit** (tanpa menyentuh laptop).
 
 | Mode | Isi |
 |---|---|
@@ -100,6 +100,16 @@ Di atas layar ada 4 tombol mode: **FILTER**, **POKE**, **JARI**, **GITAR**. Untu
 | GITAR | 6 senar di layar. Tangan **kiri** memilih chord dari jumlah jari tegak (kepal = Em, 1 = C, 2 = G, 3 = Am, 4 = F, 5 = D). Tangan **kanan** menggenjreng: gerakkan telunjuk naik/turun melewati senar |
 
 Pengaturan gitar (chord, posisi senar, volume) ada di bagian atas `gitar.py`.
+
+### Permainan (tombol GAME)
+| Permainan | Cara main |
+|---|---|
+| **POTONG** | Buah dilempar dari bawah, tebas dengan **ayunan cepat telunjuk**. Jangan kena bom. Buah yang jatuh tanpa ditebas mengurangi nyawa (3 nyawa). Tebas 3+ buah dalam sekali ayun = COMBO |
+| **RITME** | Pilih lagu (Twinkle Twinkle, Frere Jacques, Happy Birthday, Ode to Joy, Fur Elise). Not jatuh di 4 jalur, **masukkan telunjuk ke kotak jalur tepat saat not sampai garis**. Setiap not yang kena ikut berbunyi, jadi kamu memainkan lagunya. Nilai akhir S/A/B/C/D |
+| **SUIT** | Batu-gunting-kertas melawan komputer. Kepal = BATU, telunjuk + jari tengah = GUNTING, telapak terbuka = KERTAS. Ikuti hitungan lalu tahan tanganmu. Pertama menang 3 = juara |
+| **GAMBAR** | Hanya telunjuk tegak = menggambar, telunjuk + jari tengah = pindah tanpa menggambar. Sentuh kotak di kiri untuk warna, penghapus, ukuran kuas, atau hapus semua. Telapak terbuka ditahan 1,5 detik = hapus semua |
+
+Tombol di dalam permainan (MAIN LAGI, pilih lagu, palet) bisa diklik mouse atau dicubit di udara. Skor tertinggi tersimpan di `skor.json`.
 
 ### Lensa
 - **Lensa Kotak:** Gunakan ujung telunjuk dan jempol dari **kedua** tangan Anda (total 4 jari). Portal persegi empat terbentuk di antara keempat jari, dan efek filter muncul di dalamnya.
