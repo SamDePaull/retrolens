@@ -13,6 +13,10 @@ import cv2
 import mediapipe as mp
 import numpy as np
 
+import gitar
+import jari
+import poke
+
 # =====================================================================
 # PENGATURAN - ubah nilai di sini sesuai selera
 # =====================================================================
@@ -47,6 +51,7 @@ THERMAL_COLORMAP = cv2.COLORMAP_JET  # coba juga: COLORMAP_INFERNO, COLORMAP_OCE
 # Gestur & lensa
 JEDA_GANTI_FILTER = 0.6  # detik minimal antar aksi gestur (supaya tidak lompat-lompat)
 GESTUR_TAHAN = 0.2       # detik gestur harus ditahan sebelum dianggap (cegah terpicu tak sengaja)
+V_TAHAN = 1.5            # detik tanda V dengan DUA tangan harus ditahan sebelum timer foto mulai
 JARAK_SENTUH = 0.35      # jari dianggap "menyentuh" kalau jaraknya < ini x ukuran tangan
 LENSA_BULAT_MIN = 0.5    # 1 tangan: jempol & telunjuk harus terbuka minimal ini x ukuran tangan
 LENSA_TAHAN = 0.4        # detik lensa tetap tampil saat jari sesaat tidak terdeteksi
@@ -71,6 +76,12 @@ SUARA = {
     "rekam":    "Submarine",
     "gif":      "Hero",
     "wajah":    "Bottle",
+    "lempar":   "Blow",
+    "buka":     "Glass",
+    "goyang":   "Tink",
+    "tangkap":  "Hero",
+    "lepas":    "Basso",
+    "petir":    "Funk",
 }
 
 # Performa: deteksi tangan/wajah di gambar yang diperkecil (tampilan tetap tajam).
@@ -84,14 +95,28 @@ HASIL_DIR = os.path.join(HERE, FOLDER_HASIL)
 WINDOW = "RETROLENS Pake Python"
 
 FILTERS = ["MONO", "DUAL-TONE", "PIXELATE", "INVERT", "SEPIA", "BLUR", "THERMAL", "SKETCH",
-           "GLITCH", "NEON", "GALAXY", "VHS", "ASCII", "KALEIDOSKOP", "KARTUN"]
+           "GLITCH", "NEON", "GALAXY", "VHS", "ASCII", "KALEIDOSKOP", "KARTUN", "GAMEBOY", "MONSTER-DEX"]
 FILTER_WAJAH = ["OFF", "KACAMATA", "LASER", "KUMIS"]
 
-HELP = [
+MODES = ["FILTER", "POKE", "JARI", "GITAR"]
+
+HELP_LENSA = [
     "Lensa: 2 tangan = kotak | 1 tangan bentuk C = bulat | m = mode 2 lensa bulat",
-    "Gestur: jempol+kelingking = filter maju | jempol+jari tengah = mundur",
-    "Gestur: kepal + jempol atas/bawah = kekuatan | tanda V = foto 3 detik",
-    "s foto | t timer | r rekam | g GIF | w wajah | f layar penuh | v suara | e hemat | h | q keluar",
+    "Gestur: jempol+kelingking = filter maju | jempol+jari tengah = mundur | kepal+jempol atas/bawah = kekuatan",
+    "Gestur: tanda V dengan DUA tangan, tahan 1,5 detik = foto timer",
+]
+HELP_MODE = {
+    "FILTER": HELP_LENSA,
+    "POKE": ["Kepal = pegang bola | buka tangan sambil mengayun = lempar | lempar ke makhluk = tangkap",
+             "x = hapus makhluk | l = tangan listrik | +/- = kekuatan filter"] + HELP_LENSA[:1],
+    "JARI": ["Tunjukkan tangan ke kamera: jari tegak = hijau, terlipat = merah",
+             "Angka besar = jumlah jari tegak dari semua tangan (0-10)"],
+    "GITAR": ["Tangan KIRI pilih chord: kepal = Em | 1 jari = C | 2 = G | 3 = Am | 4 = F | 5 = D",
+              "Tangan KANAN: gerakkan telunjuk naik/turun melewati senar untuk menggenjreng"],
+}
+HELP_UMUM = [
+    "Ganti mode: klik tombol di atas, atau cubit (jempol+telunjuk) di tombol",
+    "s foto | t timer | r rekam | g GIF | w wajah | f layar penuh | v suara | e hemat | d debug | h | q keluar",
 ]
 
 
@@ -103,7 +128,10 @@ ASCII_CHARS = " .:-=+*#%@"
 ASCII_CELL = 10
 
 # Filter yang kekuatannya mengubah parameter; filter lain dicampur dengan gambar asli.
-PARAM_FILTERS = {"BLUR", "PIXELATE", "GLITCH", "VHS", "KALEIDOSKOP"}
+PARAM_FILTERS = {"BLUR", "PIXELATE", "GLITCH", "VHS", "KALEIDOSKOP", "GAMEBOY"}
+
+# 4 warna hijau layar Game Boy klasik (BGR), dari paling gelap ke paling terang
+GAMEBOY_PALETTE = np.array([(15, 56, 15), (48, 98, 48), (15, 172, 139), (15, 188, 155)], np.uint8)
 
 
 def _make_ascii_glyphs():
@@ -179,7 +207,16 @@ def filter_kartun(roi):
     return cv2.bitwise_and(flat, flat, mask=edges)
 
 
-def _raw_filter(roi, filter_name, x, y, mask_person, frame_galaxy, t, level):
+def filter_gameboy(roi, level=3):
+    h, w = roi.shape[:2]
+    block = 1 + level  # piksel besar khas layar kecil
+    small = cv2.resize(roi, (max(1, w // block), max(1, h // block)), interpolation=cv2.INTER_AREA)
+    gray = cv2.equalizeHist(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY))
+    gb = GAMEBOY_PALETTE[np.clip(gray.astype(np.int32) * 4 // 256, 0, 3)]
+    return cv2.resize(gb, (w, h), interpolation=cv2.INTER_NEAREST)
+
+
+def _raw_filter(roi, filter_name, x, y, mask_person, frame_galaxy, t, level, extra=None):
     if filter_name == "MONO":
         gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
         return cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR)
@@ -245,12 +282,16 @@ def _raw_filter(roi, filter_name, x, y, mask_person, frame_galaxy, t, level):
         return filter_kaleidoskop(roi, t, level)
     elif filter_name == "KARTUN":
         return filter_kartun(roi)
+    elif filter_name == "GAMEBOY":
+        return filter_gameboy(roi, level)
+    elif filter_name == "MONSTER-DEX":
+        return poke.render_dex(roi, extra, t)  # extra = makhluk di dalam lensa (atau None = manusia)
     return roi
 
 
-def apply_filter(roi, filter_name, x=0, y=0, mask_person=None, frame_galaxy=None, t=0.0, level=3):
+def apply_filter(roi, filter_name, x=0, y=0, mask_person=None, frame_galaxy=None, t=0.0, level=3, extra=None):
     """level 1-5: kekuatan filter. 3 = tampilan normal."""
-    out = _raw_filter(roi, filter_name, x, y, mask_person, frame_galaxy, t, level)
+    out = _raw_filter(roi, filter_name, x, y, mask_person, frame_galaxy, t, level, extra)
     if out.shape != roi.shape:
         out = cv2.resize(out, (roi.shape[1], roi.shape[0]))
     if filter_name not in PARAM_FILTERS and level < 3:
@@ -294,14 +335,52 @@ def finger_in(p, tip, s):
     return dist(p[tip], p[0]) < 1.25 * s
 
 
-def detect_gesture(hands):
-    """Kembalikan (gestur, nomor tangan). Gestur: 'maju', 'mundur', 'naik', 'turun', 'foto', atau None."""
+FINGERS = ((8, 6), (12, 10), (16, 14), (20, 18))  # (ujung jari, sendi tengah): telunjuk..kelingking
+
+
+def folded_count(p):
+    """Jumlah jari (telunjuk-kelingking) yang terlipat. Tidak bergantung jarak/arah tangan ke kamera."""
+    return sum(dist(p[tip], p[0]) < dist(p[pip], p[0]) for tip, pip in FINGERS)
+
+
+def is_peace(p):
+    """Tanda V: telunjuk & jari tengah tegak dan merenggang, jari manis & kelingking menekuk."""
+    s = hand_size(p)
+    return (finger_out(p, 8, s) and finger_out(p, 12, s) and finger_in(p, 16, s) and finger_in(p, 20, s)
+            and dist(p[8], p[12]) > 0.45 * s)
+
+
+def is_thumb_gesture(p, s):
+    return dist(p[4], p[5]) > 0.8 * s and abs(p[4][1] - p[5][1]) > 0.5 * s
+
+
+def is_fist(p, allow_thumb=False):
+    """Kepalan: minimal 3 dari 4 jari terlipat. allow_thumb=True: posisi jempol bebas (dipakai di mode Poke)."""
+    if folded_count(p) < 3:
+        return False
+    return allow_thumb or not is_thumb_gesture(p, hand_size(p))
+
+
+def palm_center(p):
+    pts = [p[i] for i in (0, 5, 9, 13, 17)]
+    return (sum(q[0] for q in pts) / 5, sum(q[1] for q in pts) / 5)
+
+
+def detect_gesture(hands, thumbs=True):
+    """Kembalikan (gestur, nomor tangan). Gestur: 'maju', 'mundur', 'naik', 'turun', 'foto', atau None.
+    'foto' hanya kalau DUA tangan sama-sama membentuk tanda V.
+    thumbs=False: kepalan + jempol tidak dipakai untuk kekuatan (mode Poke: kepalan = pegang bola)."""
+    peace = [is_peace(p) for p in hands]
+    if len(hands) >= 2 and peace[0] and peace[1]:
+        return ("foto", 0)
     found = (None, None)
     for i, p in enumerate(hands):
         s = hand_size(p)
-        if all(finger_in(p, t, s) for t in (8, 12, 16, 20)):
+        if peace[i]:
+            continue  # tanda V satu tangan: abaikan (supaya tidak tertukar dengan gestur lain)
+        if folded_count(p) >= 3:
             # Kepalan tangan: cek jempol ke atas / ke bawah
-            if dist(p[4], p[5]) > 0.8 * s:
+            if thumbs and dist(p[4], p[5]) > 0.8 * s:
                 if p[4][1] < p[5][1] - 0.5 * s:
                     return ("naik", i)
                 if p[4][1] > p[5][1] + 0.5 * s:
@@ -309,9 +388,6 @@ def detect_gesture(hands):
             continue
         if not finger_out(p, 8, s):
             continue  # telunjuk menekuk: abaikan supaya tidak terpicu tak sengaja
-        if (finger_out(p, 12, s) and finger_in(p, 16, s) and finger_in(p, 20, s)
-                and dist(p[8], p[12]) > 0.45 * s):
-            return ("foto", i)  # tanda V / peace
         if dist(p[4], p[20]) < JARAK_SENTUH * s:
             return ("maju", i)
         if dist(p[4], p[12]) < JARAK_SENTUH * s and found[0] is None:
@@ -372,7 +448,14 @@ def smooth_lens(prev, new, frame_w):
     return (new[0], prev[1] * (1 - a) + new[1] * a)
 
 
-def draw_lens(img, lens, filter_name, mask_person=None, frame_galaxy=None, t=0.0, level=3):
+def lens_bbox(lens):
+    kind, data = lens
+    if kind == "kotak":
+        return (float(data[:, 0].min()), float(data[:, 1].min()), float(data[:, 0].max()), float(data[:, 1].max()))
+    return (data[0] - data[2], data[1] - data[2], data[0] + data[2], data[1] + data[2])
+
+
+def draw_lens(img, lens, filter_name, mask_person=None, frame_galaxy=None, t=0.0, level=3, extra=None):
     h, w = img.shape[:2]
     kind, data = lens
     if kind == "kotak":
@@ -386,7 +469,7 @@ def draw_lens(img, lens, filter_name, mask_person=None, frame_galaxy=None, t=0.0
         return
 
     roi = img[y0:y1, x0:x1].copy()
-    filtered = apply_filter(roi, filter_name, x0, y0, mask_person, frame_galaxy, t, level)
+    filtered = apply_filter(roi, filter_name, x0, y0, mask_person, frame_galaxy, t, level, extra)
 
     mask = np.zeros(roi.shape[:2], np.uint8)
     if kind == "kotak":
@@ -600,16 +683,47 @@ def draw_menu(img, current, level=3, dual=False):
         cv2.rectangle(img, p1, p2, WARNA["menu_aktif"], -1 if i < level else 1)
 
 
-def draw_hud(img, show_help, rec_start, virtual_on, toast, now, status="", gif_progress=None, countdown=None):
+def mode_buttons(w):
+    """Posisi tombol mode di atas tengah layar: [(nama, x0, y0, x1, y1)]."""
+    s = ui_scale(w)
+    bw, bh, gap, top = int(120 * s), int(38 * s), int(8 * s), int(8 * s)
+    x = (w - (bw * len(MODES) + gap * (len(MODES) - 1))) // 2
+    return [(m, x + i * (bw + gap), top, x + i * (bw + gap) + bw, top + bh) for i, m in enumerate(MODES)]
+
+
+def button_at(w, pt):
+    for name, x0, y0, x1, y1 in mode_buttons(w):
+        if x0 <= pt[0] <= x1 and y0 <= pt[1] <= y1:
+            return name
+    return None
+
+
+def draw_mode_bar(img, mode, hover=None, cursors=()):
+    s = ui_scale(img.shape[1])
+    for name, x0, y0, x1, y1 in mode_buttons(img.shape[1]):
+        active, hovered = name == mode, name == hover
+        roi = img[y0:y1, x0:x1]
+        fill = np.full_like(roi, (0, 200, 255) if active else (60, 60, 60))
+        cv2.addWeighted(roi, 0.25 if active else 0.45, fill, 0.75 if active else 0.55, 0, dst=roi)
+        cv2.rectangle(img, (x0, y0), (x1, y1), (255, 255, 255) if hovered else (30, 30, 30), 3 if hovered else 1)
+        tw = text_w(name, 0.6 * s, 2)
+        cv2.putText(img, name, ((x0 + x1 - tw) // 2, (y0 + y1) // 2 + int(7 * s)), cv2.FONT_HERSHEY_SIMPLEX,
+                    0.6 * s, (20, 20, 20) if active else (235, 235, 235), 2, cv2.LINE_AA)
+    for (cx, cy), pinching in cursors:  # kursor jari di dekat bilah mode
+        cv2.circle(img, (int(cx), int(cy)), int(12 * s), (0, 255, 0) if pinching else (255, 255, 255), 2, cv2.LINE_AA)
+
+
+def draw_hud(img, help_lines, rec_start, virtual_on, toast, now, status="", gif_progress=None, countdown=None):
     h, w = img.shape[:2]
     s = ui_scale(w)
-    if show_help:
-        for i, line in enumerate(HELP):
-            put_text(img, line, (10, int((28 + 24 * i) * s)), 0.5 * s, WARNA["teks_info"])
+    if help_lines:
+        top = mode_buttons(w)[0][4] + int(22 * s)
+        for i, line in enumerate(help_lines):
+            put_text(img, line, (10, top + int(24 * i * s)), 0.5 * s, WARNA["teks_info"])
 
-    # Kolom kanan atas: indikator
+    # Kolom kanan atas: indikator (di bawah bilah mode)
     x_right = w - int(10 * s)
-    y = int(38 * s)
+    y = mode_buttons(w)[0][4] + int(30 * s)
     if rec_start is not None:
         secs = int(now - rec_start)
         label = f"REC {secs // 60:02d}:{secs % 60:02d}"
@@ -638,6 +752,40 @@ def draw_hud(img, show_help, rec_start, virtual_on, toast, now, status="", gif_p
     if toast and now < toast[1]:
         msg = toast[0]
         put_text(img, msg, ((w - text_w(msg, 0.7 * s, 2)) // 2, h - int(70 * s)), 0.7 * s, (255, 255, 255), 2)
+
+
+def draw_hand_debug(img, hands, poke_on):
+    """Tampilkan apa yang dibaca dari setiap tangan (tombol d)."""
+    s = ui_scale(img.shape[1])
+    for p in hands:
+        n = folded_count(p)
+        if is_peace(p):
+            label, color = "TANDA V", (0, 255, 255)
+        elif is_fist(p, allow_thumb=poke_on):
+            label, color = ("KEPAL -> BOLA" if poke_on else "KEPAL (tekan b)"), (0, 255, 0)
+        elif n >= 3:
+            label, color = "JEMPOL ATAS/BAWAH", (255, 200, 0)
+        else:
+            label, color = "TERBUKA", (200, 200, 200)
+        x, y = int(p[0][0]) - int(60 * s), int(p[0][1]) + int(30 * s)
+        put_text(img, label, (x, y), 0.6 * s, color, 2)
+        put_text(img, f"jari terlipat: {n}/4", (x, y + int(24 * s)), 0.5 * s, (255, 255, 255), 1)
+        for tip, pip in FINGERS:
+            folded = dist(p[tip], p[0]) < dist(p[pip], p[0])
+            cv2.circle(img, (int(p[tip][0]), int(p[tip][1])), int(7 * s), (0, 255, 0) if folded else (0, 0, 255), 2)
+
+
+def draw_v_progress(img, hands, frac):
+    """Lingkaran progres di atas setiap tangan yang membentuk tanda V."""
+    for p in hands:
+        if not is_peace(p):
+            continue
+        s = hand_size(p)
+        cx, cy = int((p[8][0] + p[12][0]) / 2), int(min(p[8][1], p[12][1]) - 0.6 * s)
+        r = max(12, int(0.35 * s))
+        cv2.circle(img, (cx, cy), r, (60, 60, 60), max(3, r // 5), cv2.LINE_AA)
+        cv2.ellipse(img, (cx, cy), (r, r), -90, 0, 360 * frac, (0, 255, 255), max(3, r // 5), cv2.LINE_AA)
+        put_text(img, "V", (cx - int(r * 0.35), cy + int(r * 0.4)), r / 22, (255, 255, 255), 2)
 
 
 # ---------------------------------------------------------------------
@@ -819,9 +967,9 @@ def main():
             base_options=BaseOptions(model_asset_path=os.path.join(HERE, 'hand_landmarker.task')),
             running_mode=VisionRunningMode.VIDEO,
             num_hands=2,
-            min_hand_detection_confidence=0.7,
-            min_hand_presence_confidence=0.7,
-            min_tracking_confidence=0.7,
+            min_hand_detection_confidence=0.6,
+            min_hand_presence_confidence=0.5,
+            min_tracking_confidence=0.5,
         ))
 
     segmenter = None
@@ -860,6 +1008,7 @@ def main():
     virtual = VirtualCam() if args.virtual else None
     sound = Suara(SUARA_AKTIF)
     gif = GifRecorder()
+    bank = poke.SpriteBank()
 
     print("Membuka Kamera... Tekan 'q' atau Esc di keyboard untuk keluar.")
 
@@ -879,11 +1028,39 @@ def main():
         writer=None, rec_path=None, rec_start=None, rec_frames=0, rec_size=None,
         toast=None, flash_until=0.0, countdown_end=None, last_tick=None,
         g_cur=None, g_slot="A", g_since=0.0, g_fired=None, g_last=0.0, last_action=0.0,
-        fps=0.0, prev_time=None, last_ts=0,
+        fps=0.0, prev_time=None, last_ts=0, poke=False, zap_hands=False, poke_hint=0.0, debug=False,
+        mode="FILTER", click=None, was_pinch=False, last_click=0.0,
     )
 
     def say(msg, dur=2.5):
         st.toast = (msg, time.time() + dur)
+
+    world = poke.PokeWorld(bank, sound.play, say)
+    guitar = gitar.Guitar()  # suara gitar baru disiapkan saat mode GITAR pertama kali dibuka
+
+    def set_mode(mode):
+        if mode == st.mode:
+            return
+        if st.mode == "POKE":  # keluar dari mode Poke: hapus makhluk, bola, petir
+            world.clear(time.time())
+            st.zap_hands = False
+        st.mode = mode
+        st.poke = mode == "POKE"
+        st.lenses.clear()
+        st.g_cur = None
+        if mode == "GITAR" and guitar.synth is None:
+            guitar.synth = gitar.GuitarSynth()
+        say({"FILTER": "Mode FILTER: buat lensa dengan jari",
+             "POKE": "Mode POKE: kepalkan tangan untuk memegang bola",
+             "JARI": "Mode JARI: tunjukkan jari-jarimu",
+             "GITAR": "Mode GITAR: kiri pilih chord, kanan genjreng"}[mode], 2.5)
+
+    def on_mouse(event, x, y, flags, param):
+        if event == cv2.EVENT_LBUTTONDOWN:
+            st.click = (x, y)
+
+    cv2.namedWindow(WINDOW, cv2.WINDOW_AUTOSIZE)
+    cv2.setMouseCallback(WINDOW, on_mouse)
 
     def change_filter(slot, step):
         st.current[slot] = (st.current[slot] + step) % len(FILTERS)
@@ -936,6 +1113,7 @@ def main():
         failed_reads = 0
 
         now = time.time()
+        frame_dt = now - st.prev_time if st.prev_time is not None else 0.0
         if st.prev_time is not None and now > st.prev_time:
             inst = 1 / (now - st.prev_time)
             st.fps = inst if st.fps == 0 else st.fps * 0.9 + inst * 0.1
@@ -959,16 +1137,43 @@ def main():
         st.last_ts = timestamp_ms
         results = landmarker.detect_for_video(mp_image, timestamp_ms)
         hands = [[(lm.x * w, lm.y * h) for lm in lms] for lms in (results.hand_landmarks or [])]
+        labels = [hd[0].category_name if hd else "" for hd in (results.handedness or [])]
+        labels += [""] * (len(hands) - len(labels))
         slots = assign_slots(hands, w)
+        lens_mode = st.mode in ("FILTER", "POKE")  # lensa & gestur filter hanya di mode FILTER/POKE
+
+        # --- Ganti mode: klik mouse, atau cubit jempol+telunjuk di atas tombol ---
+        hover, cursors, pinch_now = None, [], False
+        bar_bottom = mode_buttons(w)[0][4]
+        for p in hands:
+            cur = ((p[4][0] + p[8][0]) / 2, (p[4][1] + p[8][1]) / 2)
+            pinching = dist(p[4], p[8]) < 0.3 * hand_size(p)
+            if cur[1] < bar_bottom * 2.2:
+                cursors.append((cur, pinching))
+                hover = hover or button_at(w, cur)
+                if pinching and button_at(w, cur):
+                    pinch_now = True
+        clicked = None
+        if pinch_now and not st.was_pinch and hover and now - st.last_click > 0.8:
+            clicked = hover
+        st.was_pinch = pinch_now
+        if st.click is not None:
+            clicked = clicked or button_at(w, st.click)
+            st.click = None
+        if clicked:
+            st.last_click = now
+            sound.play("filter")
+            set_mode(clicked)
 
         # --- Gestur: harus ditahan sebentar, lalu ada jeda sebelum aksi berikutnya ---
-        g, gi = detect_gesture(hands)
+        g, gi = detect_gesture(hands, thumbs=not st.poke) if lens_mode else (None, None)
         if g is not None:
             st.g_last = now
         if g != st.g_cur and (g is not None or now - st.g_last > 0.2):
             st.g_cur, st.g_since, st.g_fired = g, now, None
             st.g_slot = slots[gi] if st.dual and gi is not None and gi < len(slots) and slots[gi] else "A"
-        if st.g_cur and now - st.g_since >= GESTUR_TAHAN:
+        hold = V_TAHAN if st.g_cur == "foto" else GESTUR_TAHAN
+        if st.g_cur and now - st.g_since >= hold and not (st.g_cur == "foto" and st.countdown_end is not None):
             first = st.g_fired is None and now - st.last_action >= JEDA_GANTI_FILTER
             repeat = (st.g_cur in ("naik", "turun") and st.g_fired is not None
                       and now - st.g_fired >= JEDA_GANTI_FILTER)
@@ -986,7 +1191,8 @@ def main():
                     start_countdown()
 
         # --- Lensa: dihaluskan, dan tetap tampil sebentar kalau jari sesaat hilang ---
-        found = detect_lenses(hands, st.dual, w)
+        lens_hands = [p for p in hands if not is_peace(p)]  # tangan bertanda V tidak membuat lensa
+        found = detect_lenses(lens_hands, st.dual, w) if lens_mode else {}
         for slot in ("A", "B"):
             new, old = found.get(slot), st.lenses.get(slot)
             if new is not None:
@@ -997,6 +1203,25 @@ def main():
             elif old is not None and now - old[1] > LENSA_TAHAN:
                 del st.lenses[slot]
 
+        # --- Mode Poke: bola di tangan, lempar, makhluk, tangkap ---
+        fists = [(palm_center(p), hand_size(p)) for p in hands if st.poke and is_fist(p, allow_thumb=True)]
+        # Kepalan terdeteksi tapi mode Poke belum aktif: beri tahu (paling sering tiap 8 detik)
+        if st.mode == "FILTER" and any(is_fist(p) for p in hands) and now - st.poke_hint > 8:
+            st.poke_hint = now
+            say("Mau pegang bola? Klik mode POKE di atas", 3.0)
+        world.update_hands(fists, now, w)
+        world.step(now, frame_dt, w, h, [palm_center(p) for p in hands])
+
+        # Mask badan orang (untuk GALAXY & makhluk di belakang badan) - dihitung sekali per frame
+        mask_person = None
+        need_galaxy = any(FILTERS[st.current[sl]] == "GALAXY" for sl in st.lenses)
+        if segmenter is not None and (need_galaxy or world.needs_mask):
+            seg_result = segmenter.segment_for_video(mp_image, timestamp_ms)
+            if seg_result.category_mask is not None:
+                mask_person = seg_result.category_mask.numpy_view()
+                if mask_person.shape != (h, w):
+                    mask_person = cv2.resize(mask_person, (w, h), interpolation=cv2.INTER_NEAREST)
+
         # --- Filter wajah (digambar sebelum lensa, supaya ikut kena efek lensa) ---
         face_name = FILTER_WAJAH[st.face]
         if face_name != "OFF" and face_landmarker is not None:
@@ -1004,20 +1229,25 @@ def main():
             for lms in face_res.face_landmarks or []:
                 draw_face(img, [(lm.x * w, lm.y * h) for lm in lms], face_name, now)
 
-        for p in hands:
-            for i in (4, 8):
-                cv2.circle(img, (int(p[i][0]), int(p[i][1])), 8, WARNA["titik_jari"], cv2.FILLED)
+        hide = (mask_person != 0) if (mask_person is not None and poke.MAKHLUK_DI_BELAKANG) else None
+        world.draw(img, now, hide, hands if st.zap_hands else None)
 
-        if st.lenses:
-            mask_person = None
-            if segmenter is not None and any(FILTERS[st.current[sl]] == "GALAXY" for sl in st.lenses):
-                seg_result = segmenter.segment_for_video(mp_image, timestamp_ms)
-                if seg_result.category_mask is not None:
-                    mask_person = seg_result.category_mask.numpy_view()
-                    if mask_person.shape != (h, w):
-                        mask_person = cv2.resize(mask_person, (w, h), interpolation=cv2.INTER_NEAREST)
-            for slot, (lens, _) in sorted(st.lenses.items()):
-                draw_lens(img, lens, FILTERS[st.current[slot]], mask_person, frame_galaxy, now, st.level)
+        if st.mode == "JARI":
+            jari.draw_fingers(img, hands, labels, top=mode_buttons(w)[0][4])
+        elif st.mode == "GITAR":
+            guitar.update(hands, labels, now, w, h, sound.on)
+            guitar.draw(img, now)
+            for p in hands:
+                cv2.circle(img, (int(p[8][0]), int(p[8][1])), 10, WARNA["titik_jari"], cv2.FILLED)
+        else:
+            for p in hands:
+                for i in (4, 8):
+                    cv2.circle(img, (int(p[i][0]), int(p[i][1])), 8, WARNA["titik_jari"], cv2.FILLED)
+
+        for slot, (lens, _) in sorted(st.lenses.items()):
+            name = FILTERS[st.current[slot]]
+            extra = world.creature_in(lens_bbox(lens)) if name == "MONSTER-DEX" else None
+            draw_lens(img, lens, name, mask_person, frame_galaxy, now, st.level, extra)
 
         # --- Timer foto ---
         countdown = None
@@ -1056,7 +1286,8 @@ def main():
         display = img.copy()
         if now < st.flash_until:
             display = cv2.addWeighted(display, 0.4, np.full_like(display, 255), 0.6, 0)
-        draw_menu(display, st.current, st.level, st.dual)
+        if lens_mode:
+            draw_menu(display, st.current, st.level, st.dual)
         status = [f"FPS {st.fps:.0f}"]
         if st.eco:
             status.append("HEMAT")
@@ -1064,14 +1295,24 @@ def main():
             status.append(f"WAJAH: {face_name}")
         if not sound.on:
             status.append("SUARA OFF")
+        if st.poke and world.captured:
+            status.append(f"TANGKAP {world.captured}")
+        if st.zap_hands:
+            status.append("LISTRIK")
         gif_progress = None
         if gif.capturing:
             gif_progress = f"GIF {now - gif.start:.1f}/{GIF_DETIK}s"
         elif gif.busy:
             gif_progress = "Membuat GIF..."
-        draw_hud(display, st.show_help, st.rec_start if st.writer is not None else None,
+        draw_mode_bar(display, st.mode, hover, cursors)
+        draw_hud(display, (HELP_MODE[st.mode] + HELP_UMUM) if st.show_help else None,
+                 st.rec_start if st.writer is not None else None,
                  virtual is not None and virtual.active, st.toast, now, " | ".join(status),
                  gif_progress, countdown)
+        if st.g_cur == "foto" and st.countdown_end is None:
+            draw_v_progress(display, hands, min(1.0, (now - st.g_since) / V_TAHAN))
+        if st.debug:
+            draw_hand_debug(display, hands, st.poke)
         cv2.imshow(WINDOW, display)
         if st.fullscreen_pending:
             st.fullscreen_pending = False
@@ -1120,6 +1361,7 @@ def main():
             st.fullscreen = not st.fullscreen
             cv2.destroyWindow(WINDOW)
             cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL if st.fullscreen else cv2.WINDOW_AUTOSIZE)
+            cv2.setMouseCallback(WINDOW, on_mouse)
             st.fullscreen_pending = st.fullscreen
         elif key in (ord('v'), ord('V')):
             if sound.available:
@@ -1132,11 +1374,27 @@ def main():
             say("Mode hemat: ON" if st.eco else "Mode hemat: OFF (deteksi resolusi penuh)", 1.5)
         elif key in (ord('h'), ord('H')):
             st.show_help = not st.show_help
+        elif key in (ord('b'), ord('B')):  # pintasan: POKE <-> FILTER
+            set_mode("FILTER" if st.mode == "POKE" else "POKE")
+        elif key in (ord('d'), ord('D')):
+            st.debug = not st.debug
+            say("Debug tangan: ON (hijau = jari terlipat)" if st.debug else "Debug tangan: OFF", 2.0)
+        elif key in (ord('x'), ord('X')):
+            world.clear(now)
+            say("Semua makhluk dihapus", 1.5)
+        elif key in (ord('l'), ord('L')):
+            if not st.poke:
+                say("Tangan listrik bagian dari mode POKE - klik POKE di atas", 2.0)
+            else:
+                st.zap_hands = not st.zap_hands
+                say("Tangan listrik: ON" if st.zap_hands else "Tangan listrik: OFF", 1.5)
 
     if st.writer is not None:
         st.writer.release()
         print("Video disimpan:", st.rec_path)
     gif.wait()
+    if guitar.synth is not None:
+        guitar.synth.close()
     if virtual is not None:
         virtual.close()
     cap.release()

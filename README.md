@@ -1,6 +1,6 @@
 # Retrolens - Hand Tracking Filter & Portal
 
-Aplikasi filter kamera interaktif menggunakan gesture tangan (hand tracking) dengan MediaPipe dan OpenCV. Anda dapat membuat "portal" dengan jari Anda yang akan menerapkan berbagai filter menarik (Mono, Dual-Tone, Pixelate, Invert, Sepia, Blur, Thermal, Sketch, Glitch, Neon, Galaxy, VHS, ASCII, Kaleidoskop, Kartun).
+Aplikasi filter kamera interaktif menggunakan gesture tangan (hand tracking) dengan MediaPipe dan OpenCV. Anda dapat membuat "portal" dengan jari Anda yang akan menerapkan berbagai filter menarik (Mono, Dual-Tone, Pixelate, Invert, Sepia, Blur, Thermal, Sketch, Glitch, Neon, Galaxy, VHS, ASCII, Kaleidoskop, Kartun, Game Boy, Monster-Dex).
 
 ## Kredit
 - **Retrolens versi awal** (portal 4 jari dan 11 filter pertama) dibuat oleh [kurtubi01](https://github.com/kurtubi01/hand_tracking).
@@ -89,6 +89,18 @@ python main.py
 
 ## Cara Penggunaan Fitur
 
+### Mode
+Di atas layar ada 4 tombol mode: **FILTER**, **POKE**, **JARI**, **GITAR**. Untuk berganti mode, **klik tombolnya pakai mouse**, atau **arahkan jempol+telunjuk ke tombol lalu cubit** (tanpa menyentuh laptop).
+
+| Mode | Isi |
+|---|---|
+| FILTER | Lensa, gestur filter, filter wajah (semua fitur di bawah) |
+| POKE | Lempar bola, makhluk, tangkap, petir (lihat *Mode Poke*) |
+| JARI | Kerangka tangan, status setiap jari (hijau = tegak, merah = terlipat), dan angka jumlah jari tegak (0-10) |
+| GITAR | 6 senar di layar. Tangan **kiri** memilih chord dari jumlah jari tegak (kepal = Em, 1 = C, 2 = G, 3 = Am, 4 = F, 5 = D). Tangan **kanan** menggenjreng: gerakkan telunjuk naik/turun melewati senar |
+
+Pengaturan gitar (chord, posisi senar, volume) ada di bagian atas `gitar.py`.
+
 ### Lensa
 - **Lensa Kotak:** Gunakan ujung telunjuk dan jempol dari **kedua** tangan Anda (total 4 jari). Portal persegi empat terbentuk di antara keempat jari, dan efek filter muncul di dalamnya.
 - **Lensa Bulat:** Cukup **satu** tangan: buka jempol dan telunjuk seperti huruf C.
@@ -99,8 +111,8 @@ python main.py
 |---|---|
 | Ujung jempol + kelingking bersentuhan (atau kedua ujung telunjuk) | Filter berikutnya |
 | Ujung jempol + jari tengah bersentuhan (telunjuk tetap terbuka) | Filter sebelumnya |
-| Kepal tangan, jempol ke **atas** / ke **bawah** | Kekuatan filter naik / turun (tahan untuk mengulang) |
-| Tanda **V** (peace) | Foto dengan hitung mundur 3 detik |
+| Kepal tangan, jempol ke **atas** / ke **bawah** | Kekuatan filter naik / turun (tahan untuk mengulang). Tidak aktif di mode Poke, pakai `+`/`-` |
+| Tanda **V** dengan **dua tangan**, tahan 1,5 detik (ada lingkaran progres) | Foto dengan hitung mundur 3 detik |
 
 ### Keyboard
 | Tombol | Fungsi |
@@ -115,10 +127,24 @@ python main.py
 | `f` | Layar penuh |
 | `v` | Suara on/off |
 | `e` | Mode hemat (deteksi di resolusi kecil supaya lebih lancar) |
+| `b` | Pintasan ke mode POKE / kembali ke FILTER |
+| `x` | Hapus semua makhluk |
+| `l` | Tangan listrik |
+| `d` | Debug tangan: tampilkan apa yang terbaca (KEPAL / TERBUKA / TANDA V) |
 | `h` | Sembunyikan teks bantuan |
 | `q` / Esc | Keluar (atau `./retrolens.sh off`) |
 
 Foto, video, dan GIF tersimpan di folder `hasil/`, tanpa teks bantuan dan menu.
+
+### Mode Poke
+- **Pegang bola:** kepalkan tangan (minimal 3 jari terlipat, posisi jempol bebas), bola muncul di genggaman. Kalau tidak muncul, tekan `d` untuk melihat apa yang terbaca dari tanganmu.
+- **Lempar:** buka tangan sambil mengayun. Bola terbang mengikuti kecepatan tanganmu, lalu saat membentur tepi layar bola terbuka dan **makhluk muncul**, tampil di belakang badanmu.
+- **Tangkap:** lempar bola ke makhluk yang sedang tampil. Bola bergoyang 3 kali, lalu *Tertangkap!* (atau makhluknya lolos).
+- **Petir:** makhluk bertipe LISTRIK sesekali menyambar tangan terdekat. Tombol `l` membuat jari-jarimu mengeluarkan listrik.
+- **Filter lensa MONSTER-DEX:** memindai isi lensa dan menampilkan data (nama, tipe, HP, LV, jurus). Arahkan lensa ke makhluk untuk melihat datanya.
+- **Filter lensa GAMEBOY:** 4 warna hijau layar Game Boy klasik.
+
+**Gambar bola & makhluk** diambil dari folder `sprites/` (PNG/JPG). File yang namanya mengandung `ball` jadi bola, file lain jadi makhluk dengan nama dari nama file (`pikachu1.jpg` -> PIKACHU). Tipe ditebak dari warna gambar, dan latar putih dihapus otomatis. Folder ini tidak ikut ter-commit (lihat `.gitignore`). Kalau folder kosong, dipakai desain bawaan. Pengaturannya ada di bagian atas `poke.py`.
 
 ---
 **Catatan:** Pastikan ruangan memiliki pencahayaan yang cukup agar deteksi tangan dari kamera dapat bekerja dengan optimal.
