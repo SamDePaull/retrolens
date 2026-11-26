@@ -1,65 +1,193 @@
+import argparse
+import math
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+from types import SimpleNamespace
+
 import cv2
 import mediapipe as mp
-import time
-import math
 import numpy as np
 
-BaseOptions = mp.tasks.BaseOptions
-HandLandmarker = mp.tasks.vision.HandLandmarker
-HandLandmarkerOptions = mp.tasks.vision.HandLandmarkerOptions
-VisionRunningMode = mp.tasks.vision.RunningMode
+# =====================================================================
+# PENGATURAN - ubah nilai di sini sesuai selera
+# =====================================================================
 
-options = HandLandmarkerOptions(
-    base_options=BaseOptions(model_asset_path='hand_landmarker.task'),
-    running_mode=VisionRunningMode.VIDEO,
-    num_hands=2,
-    min_hand_detection_confidence=0.7,
-    min_hand_presence_confidence=0.7,
-    min_tracking_confidence=0.7
-)
-landmarker = HandLandmarker.create_from_options(options)
+# Sumber kamera:
+#   0                         = kamera bawaan Mac
+#   1, 2, ...                 = kamera lain, mis. iPhone (Continuity Camera) / DroidCam / Iriun
+#   "http://IP-HP:8080/video" = stream dari aplikasi kamera di HP lewat Wi-Fi
+# Bisa juga dipilih tanpa edit kode: ./retrolens.sh on 1
+CAMERA = 0
 
-segmenter = None
-try:
-    ImageSegmenter = mp.tasks.vision.ImageSegmenter
-    ImageSegmenterOptions = mp.tasks.vision.ImageSegmenterOptions
-    seg_options = ImageSegmenterOptions(
-        base_options=BaseOptions(model_asset_path='selfie_segmenter.tflite'),
-        running_mode=VisionRunningMode.VIDEO,
-        output_category_mask=True
-    )
-    segmenter = ImageSegmenter.create_from_options(seg_options)
-except Exception as e:
-    print("Segmenter tidak tersedia (pastikan file selfie_segmenter.tflite ada)", e)
+# Warna memakai urutan BGR (Biru, Hijau, Merah), BUKAN RGB.
+# Contoh: merah = (0, 0, 255), biru = (255, 0, 0). Hex #FF66CC -> (0xCC, 0x66, 0xFF).
+WARNA = {
+    "garis_lensa":     (255, 255, 255),  # garis tepi lensa
+    "glow":            (0, 255, 255),    # partikel di tepi lensa
+    "titik_jari":      (255, 255, 0),    # titik di ujung jempol & telunjuk
+    "teks_lensa":      (255, 255, 255),  # nama filter di atas lensa
+    "teks_info":       (255, 255, 255),  # tulisan bantuan di kiri atas
+    "menu_aktif":      (0, 255, 255),    # filter aktif di menu bawah
+    "menu_lain":       (170, 170, 170),  # filter lain di menu bawah
+    "dualtone_terang": (0, 165, 255),    # DUAL-TONE bagian terang (oranye)
+    "dualtone_gelap":  (147, 20, 255),   # DUAL-TONE bagian gelap (pink)
+    "neon":            (255, 255, 0),    # garis NEON (cyan)
+    "galaxy_bg":       (30, 10, 40),     # latar GALAXY (ungu luar angkasa)
+    "ascii":           (0, 255, 0),      # huruf ASCII (hijau terminal)
+    "kumis":           (25, 35, 55),     # filter wajah KUMIS (cokelat tua)
+}
+TEBAL_GARIS_LENSA = 2
+THERMAL_COLORMAP = cv2.COLORMAP_JET  # coba juga: COLORMAP_INFERNO, COLORMAP_OCEAN, COLORMAP_HOT
 
-cap = cv2.VideoCapture(0)
+# Gestur & lensa
+JEDA_GANTI_FILTER = 0.6  # detik minimal antar aksi gestur (supaya tidak lompat-lompat)
+GESTUR_TAHAN = 0.2       # detik gestur harus ditahan sebelum dianggap (cegah terpicu tak sengaja)
+JARAK_SENTUH = 0.35      # jari dianggap "menyentuh" kalau jaraknya < ini x ukuran tangan
+LENSA_BULAT_MIN = 0.5    # 1 tangan: jempol & telunjuk harus terbuka minimal ini x ukuran tangan
+LENSA_TAHAN = 0.4        # detik lensa tetap tampil saat jari sesaat tidak terdeteksi
+KEKUATAN_AWAL = 3        # kekuatan filter 1-5 (3 = normal)
 
-# Generate Galaxy Background
-galaxy_bg = np.zeros((1080, 1920, 3), dtype=np.uint8) 
-galaxy_bg[:] = (30, 10, 40) # Space purple
-for _ in range(800):
-    sx = np.random.randint(0, 1920)
-    sy = np.random.randint(0, 1080)
-    galaxy_bg[sy, sx] = (255, 255, 255)
-for _ in range(100):
-    sx = np.random.randint(0, 1920)
-    sy = np.random.randint(0, 1080)
-    cv2.circle(galaxy_bg, (sx, sy), np.random.randint(2, 6), (np.random.randint(150, 255), np.random.randint(100, 255), 255), -1)
+# Foto, video, GIF
+FOLDER_HASIL = "hasil"
+FPS_REKAM = 30
+HITUNG_MUNDUR = 3        # detik timer foto (tombol t / gestur V)
+GIF_DETIK = 3            # panjang rekaman GIF boomerang
+GIF_FPS = 12
+GIF_LEBAR = 480          # lebar GIF dalam piksel (kecil supaya mudah dikirim)
 
-print("Membuka Kamera... Tekan tombol 'q' di keyboard untuk keluar.")
+# Suara (macOS). Nama = suara di /System/Library/Sounds, atau path file audio sendiri.
+SUARA_AKTIF = True
+SUARA = {
+    "lensa":    "Pop",
+    "filter":   "Tink",
+    "kekuatan": "Tink",
+    "hitung":   "Morse",
+    "foto":     "Shutter",
+    "rekam":    "Submarine",
+    "gif":      "Hero",
+    "wajah":    "Bottle",
+}
 
-filters = ["MONO", "DUAL-TONE", "PIXELATE", "INVERT", "SEPIA", "BLUR", "THERMAL", "SKETCH", "GLITCH", "NEON", "GALAXY"]
-current_filter = 0
-gesture_triggered = False
+# Performa: deteksi tangan/wajah di gambar yang diperkecil (tampilan tetap tajam).
+MODE_HEMAT = True
+LEBAR_DETEKSI = 640
 
-def apply_filter(roi, filter_name, x=0, y=0, mask_person=None, frame_galaxy=None):
+# =====================================================================
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+HASIL_DIR = os.path.join(HERE, FOLDER_HASIL)
+WINDOW = "RETROLENS Pake Python"
+
+FILTERS = ["MONO", "DUAL-TONE", "PIXELATE", "INVERT", "SEPIA", "BLUR", "THERMAL", "SKETCH",
+           "GLITCH", "NEON", "GALAXY", "VHS", "ASCII", "KALEIDOSKOP", "KARTUN"]
+FILTER_WAJAH = ["OFF", "KACAMATA", "LASER", "KUMIS"]
+
+HELP = [
+    "Lensa: 2 tangan = kotak | 1 tangan bentuk C = bulat | m = mode 2 lensa bulat",
+    "Gestur: jempol+kelingking = filter maju | jempol+jari tengah = mundur",
+    "Gestur: kepal + jempol atas/bawah = kekuatan | tanda V = foto 3 detik",
+    "s foto | t timer | r rekam | g GIF | w wajah | f layar penuh | v suara | e hemat | h | q keluar",
+]
+
+
+# ---------------------------------------------------------------------
+# Filter
+# ---------------------------------------------------------------------
+
+ASCII_CHARS = " .:-=+*#%@"
+ASCII_CELL = 10
+
+# Filter yang kekuatannya mengubah parameter; filter lain dicampur dengan gambar asli.
+PARAM_FILTERS = {"BLUR", "PIXELATE", "GLITCH", "VHS", "KALEIDOSKOP"}
+
+
+def _make_ascii_glyphs():
+    glyphs = []
+    for ch in ASCII_CHARS:
+        g = np.zeros((ASCII_CELL, ASCII_CELL), np.uint8)
+        cv2.putText(g, ch, (1, ASCII_CELL - 2), cv2.FONT_HERSHEY_PLAIN, 0.75, 255, 1)
+        glyphs.append(g)
+    return np.stack(glyphs)
+
+
+ASCII_GLYPHS = _make_ascii_glyphs()
+
+
+def filter_vhs(roi, level=3):
+    h, w = roi.shape[:2]
+    if h < 4 or w < 8:
+        return roi
+    out = roi.copy()
+    shift = max(1, w * level // 240)
+    out[:, shift:, 2] = roi[:, :-shift, 2]  # warna merah "luber" ke samping
+    hsv = cv2.cvtColor(out, cv2.COLOR_BGR2HSV)
+    hsv[..., 1] = (hsv[..., 1] * 0.7).astype(np.uint8)  # warna sedikit luntur
+    out = cv2.blur(cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR), (3, 1))
+    out[::3] = (out[::3] * 0.6).astype(np.uint8)  # garis scan
+    amp = 8 * level + 1
+    noise = np.random.randint(-amp, amp, (h, w, 1), dtype=np.int16)
+    out = np.clip(out.astype(np.int16) + noise, 0, 255).astype(np.uint8)
+    if np.random.random() < 0.1 * level:  # pita "tracking" yang bergeser
+        y0, band = np.random.randint(0, h), max(2, h // 30)
+        out[y0:y0 + band] = np.roll(out[y0:y0 + band], np.random.randint(-(w // 10) - 1, w // 10 + 1), axis=1)
+    return out
+
+
+def filter_ascii(roi):
+    h, w = roi.shape[:2]
+    c = ASCII_CELL
+    rows, cols = h // c, w // c
+    if rows == 0 or cols == 0:
+        return roi
+    gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
+    small = cv2.resize(gray, (cols, rows), interpolation=cv2.INTER_AREA)
+    idx = small.astype(np.int32) * (len(ASCII_CHARS) - 1) // 255
+    text = ASCII_GLYPHS[idx].transpose(0, 2, 1, 3).reshape(rows * c, cols * c)
+    out = np.zeros_like(roi)
+    color = np.array(WARNA["ascii"], np.float32) / 255
+    out[:rows * c, :cols * c] = (text[..., None] * color).astype(np.uint8)
+    return out
+
+
+def filter_kaleidoskop(roi, t, level=3):
+    h, w = roi.shape[:2]
+    if h < 4 or w < 4:
+        return roi
+    rot = cv2.getRotationMatrix2D((w / 2, h / 2), (t * 10 * level) % 360, 1.3)
+    src = cv2.warpAffine(roi, rot, (w, h), borderMode=cv2.BORDER_REFLECT)
+    q = src[:(h + 1) // 2, :(w + 1) // 2]
+    top = np.hstack([q, cv2.flip(q, 1)])
+    return np.vstack([top, cv2.flip(top, 0)])[:h, :w]
+
+
+def filter_kartun(roi):
+    h, w = roi.shape[:2]
+    if h < 16 or w < 16:
+        return roi
+    small = cv2.resize(roi, (w // 2, h // 2))
+    for _ in range(2):
+        small = cv2.bilateralFilter(small, 7, 60, 60)
+    smooth = cv2.resize(small, (w, h))
+    flat = np.clip((smooth.astype(np.int16) // 40) * 40 + 20, 0, 255).astype(np.uint8)
+    gray = cv2.medianBlur(cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY), 7)
+    edges = cv2.adaptiveThreshold(gray, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY, 9, 4)
+    return cv2.bitwise_and(flat, flat, mask=edges)
+
+
+def _raw_filter(roi, filter_name, x, y, mask_person, frame_galaxy, t, level):
     if filter_name == "MONO":
         gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
         return cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR)
     elif filter_name == "INVERT":
         return cv2.bitwise_not(roi)
     elif filter_name == "BLUR":
-        return cv2.GaussianBlur(roi, (25, 25), 0)
+        k = 8 * level + 1
+        return cv2.GaussianBlur(roi, (k, k), 0)
     elif filter_name == "SEPIA":
         kernel = np.array([[0.272, 0.534, 0.131],
                            [0.349, 0.686, 0.168],
@@ -70,16 +198,17 @@ def apply_filter(roi, filter_name, x=0, y=0, mask_person=None, frame_galaxy=None
         gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
         _, mask_c = cv2.threshold(gray, 127, 255, cv2.THRESH_BINARY)
         filtered = np.zeros_like(roi)
-        filtered[mask_c == 255] = [0, 165, 255] # Orange
-        filtered[mask_c == 0] = [147, 20, 255]  # Pink
+        filtered[mask_c == 255] = WARNA["dualtone_terang"]
+        filtered[mask_c == 0] = WARNA["dualtone_gelap"]
         return filtered
     elif filter_name == "PIXELATE":
         h_r, w_r = roi.shape[:2]
-        if h_r > 10 and w_r > 10:
-            small = cv2.resize(roi, (w_r//10, h_r//10), interpolation=cv2.INTER_LINEAR)
+        block = 3 * level + 1
+        if h_r > block and w_r > block:
+            small = cv2.resize(roi, (w_r // block, h_r // block), interpolation=cv2.INTER_LINEAR)
             return cv2.resize(small, (w_r, h_r), interpolation=cv2.INTER_NEAREST)
     elif filter_name == "THERMAL":
-        return cv2.applyColorMap(roi, cv2.COLORMAP_JET)
+        return cv2.applyColorMap(roi, THERMAL_COLORMAP)
     elif filter_name == "SKETCH":
         gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
         inv = cv2.bitwise_not(gray)
@@ -88,7 +217,7 @@ def apply_filter(roi, filter_name, x=0, y=0, mask_person=None, frame_galaxy=None
         return cv2.cvtColor(sketch, cv2.COLOR_GRAY2BGR)
     elif filter_name == "GLITCH":
         h_r, w_r = roi.shape[:2]
-        shift = max(5, w_r // 20)
+        shift = max(2, w_r * level // 60)
         glitch_roi = roi.copy()
         if w_r > shift:
             glitch_roi[:, :-shift, 2] = roi[:, shift:, 2]
@@ -96,140 +225,928 @@ def apply_filter(roi, filter_name, x=0, y=0, mask_person=None, frame_galaxy=None
         return glitch_roi
     elif filter_name == "NEON":
         gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
-        blur = cv2.GaussianBlur(gray, (5, 5), 0)
-        edges = cv2.Canny(blur, 50, 150)
-        edges_bgr = cv2.cvtColor(edges, cv2.COLOR_GRAY2BGR)
-        edges_bgr[np.where((edges_bgr == [255, 255, 255]).all(axis=2))] = [255, 255, 0]
-        kernel = np.ones((3,3), np.uint8)
-        return cv2.dilate(edges_bgr, kernel, iterations=1)
+        edges = cv2.Canny(cv2.GaussianBlur(gray, (5, 5), 0), 50, 150)
+        neon = np.zeros_like(roi)
+        neon[edges > 0] = WARNA["neon"]
+        return cv2.dilate(neon, np.ones((3, 3), np.uint8), iterations=max(1, level - 2))
     elif filter_name == "GALAXY" and mask_person is not None and frame_galaxy is not None:
         bh, bw = roi.shape[:2]
-        roi_mask = mask_person[y:y+bh, x:x+bw]
-        roi_galaxy = frame_galaxy[y:y+bh, x:x+bw]
-        
+        roi_mask = mask_person[y:y + bh, x:x + bw]
+        roi_galaxy = frame_galaxy[y:y + bh, x:x + bw]
         bg_condition = (roi_mask == 0)
         filtered = roi.copy()
         filtered[bg_condition] = roi_galaxy[bg_condition]
         return filtered
-        
+    elif filter_name == "VHS":
+        return filter_vhs(roi, level)
+    elif filter_name == "ASCII":
+        return filter_ascii(roi)
+    elif filter_name == "KALEIDOSKOP":
+        return filter_kaleidoskop(roi, t, level)
+    elif filter_name == "KARTUN":
+        return filter_kartun(roi)
     return roi
 
-while True:
-    success, img = cap.read()
-    if not success:
-        break
 
-    img = cv2.flip(img, 1) 
-    h, w, c = img.shape
-    
-    # Crop galaxy bg to match frame size dynamically
-    frame_galaxy = galaxy_bg[:h, :w]
+def apply_filter(roi, filter_name, x=0, y=0, mask_person=None, frame_galaxy=None, t=0.0, level=3):
+    """level 1-5: kekuatan filter. 3 = tampilan normal."""
+    out = _raw_filter(roi, filter_name, x, y, mask_person, frame_galaxy, t, level)
+    if out.shape != roi.shape:
+        out = cv2.resize(out, (roi.shape[1], roi.shape[0]))
+    if filter_name not in PARAM_FILTERS and level < 3:
+        a = level / 3  # kekuatan rendah: efek dicampur dengan gambar asli
+        out = cv2.addWeighted(out, a, roi, 1 - a, 0)
+    return out
 
-    img_rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-    mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=img_rgb)
-    timestamp_ms = time.time_ns() // 1_000_000
-    
-    results = landmarker.detect_for_video(mp_image, timestamp_ms)
-    
-    filter_name = filters[current_filter]
-    
-    mask_person = None
-    if filter_name == "GALAXY" and segmenter is not None:
-        seg_result = segmenter.segment_for_video(mp_image, timestamp_ms)
-        if seg_result.category_mask is not None:
-            mask_person = seg_result.category_mask.numpy_view()
-            if mask_person.shape != (h, w):
-                mask_person = cv2.resize(mask_person, (w, h), interpolation=cv2.INTER_NEAREST)
 
-    pts_portal = []
-    change_filter = False
+def make_galaxy_bg(w=1920, h=1080):
+    bg = np.zeros((h, w, 3), dtype=np.uint8)
+    bg[:] = WARNA["galaxy_bg"]
+    for _ in range(800):
+        bg[np.random.randint(0, h), np.random.randint(0, w)] = (255, 255, 255)
+    for _ in range(100):
+        cv2.circle(bg, (np.random.randint(0, w), np.random.randint(0, h)), np.random.randint(2, 6),
+                   (np.random.randint(150, 255), np.random.randint(100, 255), 255), -1)
+    return bg
 
-    if results.hand_landmarks:
-        # Cek gestur untuk ganti filter
-        if len(results.hand_landmarks) >= 2:
-            idx0 = results.hand_landmarks[0][8]
-            idx1 = results.hand_landmarks[1][8]
-            pt0 = (int(idx0.x * w), int(idx0.y * h))
-            pt1 = (int(idx1.x * w), int(idx1.y * h))
-            if math.hypot(pt0[0]-pt1[0], pt0[1]-pt1[1]) < 40:
-                change_filter = True
-                
-        # Cek gestur cubit jempol & telunjuk untuk GAMBAR
-        for hand_lms in results.hand_landmarks:
-            thumb = hand_lms[4]
-            index = hand_lms[8]
-            tx, ty = int(thumb.x * w), int(thumb.y * h)
-            ix, iy = int(index.x * w), int(index.y * h)
-                
-            # Gestur ganti filter cadangan (Jempol & Kelingking)
-            pinky = hand_lms[20]
-            px, py = int(pinky.x * w), int(pinky.y * h)
-            if math.hypot(tx - px, ty - py) < 40:
-                change_filter = True
-                
-        if change_filter:
-            if not gesture_triggered:
-                current_filter = (current_filter + 1) % len(filters)
-                gesture_triggered = True
+
+# ---------------------------------------------------------------------
+# Gestur & lensa
+# ---------------------------------------------------------------------
+# Nomor titik tangan MediaPipe: 0 = pergelangan, 4 = ujung jempol, 5 = pangkal telunjuk,
+# 8 = ujung telunjuk, 9 = pangkal jari tengah, 12 = ujung jari tengah, 16 = ujung jari manis,
+# 20 = ujung kelingking.
+
+def dist(a, b):
+    return math.hypot(a[0] - b[0], a[1] - b[1])
+
+
+def hand_size(p):
+    # Jarak pergelangan -> pangkal jari tengah: patokan supaya gestur tidak bergantung resolusi kamera.
+    return max(1.0, dist(p[0], p[9]))
+
+
+def finger_out(p, tip, s):
+    return dist(p[tip], p[0]) > 1.4 * s
+
+
+def finger_in(p, tip, s):
+    return dist(p[tip], p[0]) < 1.25 * s
+
+
+def detect_gesture(hands):
+    """Kembalikan (gestur, nomor tangan). Gestur: 'maju', 'mundur', 'naik', 'turun', 'foto', atau None."""
+    found = (None, None)
+    for i, p in enumerate(hands):
+        s = hand_size(p)
+        if all(finger_in(p, t, s) for t in (8, 12, 16, 20)):
+            # Kepalan tangan: cek jempol ke atas / ke bawah
+            if dist(p[4], p[5]) > 0.8 * s:
+                if p[4][1] < p[5][1] - 0.5 * s:
+                    return ("naik", i)
+                if p[4][1] > p[5][1] + 0.5 * s:
+                    return ("turun", i)
+            continue
+        if not finger_out(p, 8, s):
+            continue  # telunjuk menekuk: abaikan supaya tidak terpicu tak sengaja
+        if (finger_out(p, 12, s) and finger_in(p, 16, s) and finger_in(p, 20, s)
+                and dist(p[8], p[12]) > 0.45 * s):
+            return ("foto", i)  # tanda V / peace
+        if dist(p[4], p[20]) < JARAK_SENTUH * s:
+            return ("maju", i)
+        if dist(p[4], p[12]) < JARAK_SENTUH * s and found[0] is None:
+            found = ("mundur", i)
+    if found[0] is None and len(hands) >= 2:
+        s = (hand_size(hands[0]) + hand_size(hands[1])) / 2
+        if dist(hands[0][8], hands[1][8]) < JARAK_SENTUH * s:
+            return ("maju", 0)
+    return found
+
+
+def detect_lens(hands):
+    """2 tangan -> ('kotak', 4 sudut); 1 tangan dengan jempol & telunjuk terbuka -> ('bulat', [cx, cy, r])."""
+    if len(hands) >= 2:
+        pts = sorted([hands[0][4], hands[0][8], hands[1][4], hands[1][8]], key=lambda q: q[1])
+        top, bottom = sorted(pts[:2]), sorted(pts[2:])
+        return ("kotak", np.array([top[0], top[1], bottom[1], bottom[0]], np.float32))
+    if len(hands) == 1:
+        p = hands[0]
+        d = dist(p[4], p[8])
+        if d > LENSA_BULAT_MIN * hand_size(p):
+            center = ((p[4][0] + p[8][0]) / 2, (p[4][1] + p[8][1]) / 2)
+            return ("bulat", np.array([center[0], center[1], d / 2], np.float32))
+    return None
+
+
+def assign_slots(hands, frame_w):
+    """Mode 2 lensa: tangan paling kiri di layar = lensa 'A', paling kanan = 'B'."""
+    if len(hands) >= 2:
+        order = sorted(range(len(hands)), key=lambda i: hands[i][0][0])
+        slots = [None] * len(hands)
+        slots[order[0]], slots[order[-1]] = "A", "B"
+        return slots
+    if len(hands) == 1:
+        return ["A" if hands[0][0][0] < frame_w / 2 else "B"]
+    return []
+
+
+def detect_lenses(hands, dual, frame_w):
+    """Kembalikan {slot: lensa}. Mode biasa hanya memakai slot 'A'."""
+    if not dual:
+        lens = detect_lens(hands)
+        return {"A": lens} if lens is not None else {}
+    found = {}
+    for p, slot in zip(hands, assign_slots(hands, frame_w)):
+        lens = detect_lens([p])
+        if slot is not None and lens is not None:
+            found[slot] = lens
+    return found
+
+
+def smooth_lens(prev, new, frame_w):
+    """Redam getaran kecil, tapi tetap ikut cepat kalau tangan bergerak jauh."""
+    if prev is None or prev[0] != new[0]:
+        return new
+    move = float(np.abs(new[1] - prev[1]).mean())
+    a = min(1.0, 0.3 + move / (0.02 * frame_w))
+    return (new[0], prev[1] * (1 - a) + new[1] * a)
+
+
+def draw_lens(img, lens, filter_name, mask_person=None, frame_galaxy=None, t=0.0, level=3):
+    h, w = img.shape[:2]
+    kind, data = lens
+    if kind == "kotak":
+        poly = data.astype(np.int32)
+        x, y, bw, bh = cv2.boundingRect(poly)
+    else:
+        cx, cy, r = int(data[0]), int(data[1]), max(5, int(data[2]))
+        x, y, bw, bh = cx - r, cy - r, 2 * r + 1, 2 * r + 1
+    x0, y0, x1, y1 = max(0, x), max(0, y), min(w, x + bw), min(h, y + bh)
+    if x1 - x0 < 2 or y1 - y0 < 2:
+        return
+
+    roi = img[y0:y1, x0:x1].copy()
+    filtered = apply_filter(roi, filter_name, x0, y0, mask_person, frame_galaxy, t, level)
+
+    mask = np.zeros(roi.shape[:2], np.uint8)
+    if kind == "kotak":
+        cv2.fillPoly(mask, [(poly - [x0, y0]).astype(np.int32)], 255)
+    else:
+        cv2.circle(mask, (cx - x0, cy - y0), r, 255, -1)
+    img[y0:y1, x0:x1] = np.where(mask[..., None] == 255, filtered, roi)
+
+    # Garis tepi + partikel glow
+    if kind == "kotak":
+        cv2.polylines(img, [poly], True, WARNA["garis_lensa"], TEBAL_GARIS_LENSA)
+        for i in range(4):
+            p1, p2 = poly[i], poly[(i + 1) % 4]
+            for _ in range(5):
+                a = np.random.random()
+                px = int(p1[0] * a + p2[0] * (1 - a)) + np.random.randint(-15, 15)
+                py = int(p1[1] * a + p2[1] * (1 - a)) + np.random.randint(-15, 15)
+                cv2.circle(img, (px, py), np.random.randint(1, 4), WARNA["glow"], -1)
+        label_at = (int(poly[0][0]), int(poly[0][1]) - 10)
+    else:
+        cv2.circle(img, (cx, cy), r, WARNA["garis_lensa"], TEBAL_GARIS_LENSA)
+        for _ in range(20):
+            ang = np.random.random() * 2 * math.pi
+            rr = r + np.random.randint(-15, 15)
+            cv2.circle(img, (int(cx + rr * math.cos(ang)), int(cy + rr * math.sin(ang))),
+                       np.random.randint(1, 4), WARNA["glow"], -1)
+        label_at = (cx - r, cy - r - 10)
+
+    label_at = (max(0, label_at[0]), max(20, label_at[1]))
+    put_text(img, f"PORTAL: {filter_name}", label_at, 1.5, WARNA["teks_lensa"], 2, cv2.FONT_HERSHEY_PLAIN)
+
+
+# ---------------------------------------------------------------------
+# Filter wajah
+# ---------------------------------------------------------------------
+# Nomor titik wajah MediaPipe: 33/133 & 362/263 = sudut mata, 0 = bibir atas,
+# 2 = bawah hidung, 61/291 = sudut mulut.
+
+def _make_glasses_sprite():
+    # Kacamata pixel-art. 1 = hitam, 2 = kilau putih.
+    m = np.zeros((6, 28), np.uint8)
+    m[0, :] = 1
+    m[1, 1:27] = 1
+    for x0 in (2, 15):
+        m[2:4, x0:x0 + 11] = 1
+        m[4, x0 + 1:x0 + 10] = 1
+        m[5, x0 + 2:x0 + 9] = 1
+        m[2, x0 + 2] = m[2, x0 + 3] = m[3, x0 + 3] = m[3, x0 + 4] = 2
+    sprite = np.zeros((6, 28, 4), np.uint8)
+    sprite[m == 1] = (15, 15, 15, 255)
+    sprite[m == 2] = (255, 255, 255, 255)
+    return sprite
+
+
+def _make_mustache_sprite():
+    s = np.zeros((70, 200, 4), np.uint8)
+    col = tuple(WARNA["kumis"]) + (255,)
+    cv2.ellipse(s, (68, 32), (46, 17), 12, 0, 360, col, -1, cv2.LINE_AA)
+    cv2.ellipse(s, (132, 32), (46, 17), -12, 0, 360, col, -1, cv2.LINE_AA)
+    cv2.ellipse(s, (24, 22), (17, 14), 0, 60, 330, col, 9, cv2.LINE_AA)
+    cv2.ellipse(s, (176, 22), (17, 14), 0, -150, 120, col, 9, cv2.LINE_AA)
+    return s
+
+
+GLASSES_SPRITE = _make_glasses_sprite()
+MUSTACHE_SPRITE = _make_mustache_sprite()
+
+
+def _affine(scale, angle, anchor, target):
+    c, s = math.cos(angle) * scale, math.sin(angle) * scale
+    return np.array([[c, -s, target[0] - (c * anchor[0] - s * anchor[1])],
+                     [s, c, target[1] - (s * anchor[0] + c * anchor[1])]], np.float32)
+
+
+def paste_sprite(img, sprite, M, interp=cv2.INTER_NEAREST):
+    """Tempel gambar RGBA ke img dengan transformasi M (geser, putar, perbesar)."""
+    h, w = img.shape[:2]
+    sh, sw = sprite.shape[:2]
+    corners = np.array([[0, 0, 1], [sw, 0, 1], [0, sh, 1], [sw, sh, 1]], np.float32) @ M.T
+    x0, y0 = np.floor(corners.min(0)).astype(int)
+    x1, y1 = np.ceil(corners.max(0)).astype(int)
+    x0, y0, x1, y1 = max(0, x0), max(0, y0), min(w, x1), min(h, y1)
+    if x1 - x0 < 2 or y1 - y0 < 2:
+        return
+    M2 = M.copy()
+    M2[0, 2] -= x0
+    M2[1, 2] -= y0
+    warped = cv2.warpAffine(sprite, M2, (x1 - x0, y1 - y0), flags=interp,
+                            borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0))
+    roi = img[y0:y1, x0:x1]
+    roi[:] = np.where(warped[..., 3:4] > 100, warped[..., :3], roi)
+
+
+def _mid(a, b, wa=0.5):
+    return (a[0] * wa + b[0] * (1 - wa), a[1] * wa + b[1] * (1 - wa))
+
+
+def eyes_of(f):
+    return tuple(sorted([_mid(f[33], f[133]), _mid(f[362], f[263])]))
+
+
+def draw_glasses(img, f):
+    left, right = eyes_of(f)
+    d = dist(left, right)
+    angle = math.atan2(right[1] - left[1], right[0] - left[0])
+    paste_sprite(img, GLASSES_SPRITE, _affine(d / 13, angle, (13.5, 3), _mid(left, right)))
+
+
+def draw_mustache(img, f):
+    a, b = sorted([f[61], f[291]])
+    mouth_w = dist(a, b)
+    angle = math.atan2(b[1] - a[1], b[0] - a[0])
+    target = _mid(f[2], f[0], 0.45)
+    paste_sprite(img, MUSTACHE_SPRITE, _affine(mouth_w * 1.6 / 200, angle, (100, 30), target), cv2.INTER_LINEAR)
+
+
+def draw_laser(img, f, t):
+    h, w = img.shape[:2]
+    left, right = eyes_of(f)
+    d = max(4.0, dist(left, right))
+    pulse = 1 + 0.15 * math.sin(t * 25)
+    k = 0.5  # glow digambar di resolusi setengah supaya ringan
+
+    def sc(p):
+        return (int(p[0] * k), int(p[1] * k))
+
+    def ip(p):
+        return (int(p[0]), int(p[1]))
+
+    beams = [(left, (left[0] - w, left[1] + 0.4 * w)), (right, (right[0] + w, right[1] + 0.4 * w))]
+    glow = np.zeros((int(h * k), int(w * k), 3), np.uint8)
+    for eye, end in beams:
+        cv2.line(glow, sc(eye), sc(end), (0, 0, 255), max(2, int(d * 0.4 * pulse * k)))
+        cv2.circle(glow, sc(eye), max(2, int(d * 0.35 * pulse * k)), (40, 40, 255), -1)
+    glow = cv2.GaussianBlur(glow, (0, 0), max(2.0, d * 0.2 * k))
+    glow = (glow * 0.7).astype(np.uint8)  # redupkan sedikit supaya wajah tidak pucat
+    cv2.add(img, cv2.resize(glow, (w, h)), dst=img)
+    for eye, end in beams:
+        cv2.line(img, ip(eye), ip(end), (220, 220, 255), max(1, int(d * 0.1)), cv2.LINE_AA)
+        cv2.circle(img, ip(eye), max(2, int(d * 0.12)), (255, 255, 255), -1, cv2.LINE_AA)
+
+
+def draw_face(img, f, kind, t):
+    if kind == "KACAMATA":
+        draw_glasses(img, f)
+    elif kind == "LASER":
+        draw_laser(img, f, t)
+    elif kind == "KUMIS":
+        draw_mustache(img, f)
+
+
+# ---------------------------------------------------------------------
+# Tampilan (bantuan, menu, indikator) - hanya di layar, tidak ikut foto/video
+# ---------------------------------------------------------------------
+
+def ui_scale(w):
+    return max(0.5, w / 1280)
+
+
+def put_text(img, text, org, scale, color, thick=1, font=cv2.FONT_HERSHEY_SIMPLEX):
+    # Bayangan hitam di sekeliling huruf (ketebalan sama supaya lebar teks tidak berubah)
+    for dx, dy in ((-1, -1), (1, -1), (-1, 1), (1, 1), (2, 2)):
+        cv2.putText(img, text, (org[0] + dx, org[1] + dy), font, scale, (0, 0, 0), thick, cv2.LINE_AA)
+    cv2.putText(img, text, org, font, scale, color, thick, cv2.LINE_AA)
+
+
+def text_w(text, scale, thick=1):
+    return cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, scale, thick)[0][0]
+
+
+def draw_menu(img, current, level=3, dual=False):
+    h, w = img.shape[:2]
+    s = ui_scale(w)
+    font = cv2.FONT_HERSHEY_SIMPLEX
+    bar = int(46 * s)
+    img[h - bar:] = (img[h - bar:] * 0.4).astype(np.uint8)
+    y = h - bar // 2 + int(8 * s)
+    n = len(FILTERS)
+
+    if dual:
+        text = f"KIRI: {FILTERS[current['A']]}    KANAN: {FILTERS[current['B']]}"
+        cv2.putText(img, text, ((w - text_w(text, 0.65 * s, 2)) // 2, y), font, 0.65 * s,
+                    WARNA["menu_aktif"], 2, cv2.LINE_AA)
+    else:
+        cur = current["A"]
+        items = []
+        for k in range(-2, 3):
+            active = k == 0
+            sc, th = (0.75 * s, 2) if active else (0.5 * s, 1)
+            name = FILTERS[(cur + k) % n]
+            items.append((name, active, sc, th, text_w(name, sc, th)))
+        gap = int(28 * s)
+        x = (w - sum(it[4] for it in items) - gap * (len(items) - 1)) // 2
+        put_text(img, "<", (x - gap, y), 0.6 * s, WARNA["menu_lain"])
+        for name, active, sc, th, tw in items:
+            color = WARNA["menu_aktif"] if active else WARNA["menu_lain"]
+            cv2.putText(img, name, (x, y), font, sc, color, th, cv2.LINE_AA)
+            if active:
+                cv2.line(img, (x, y + int(8 * s)), (x + tw, y + int(8 * s)), color, 2)
+            x += tw + gap
+        put_text(img, ">", (x - gap + int(10 * s), y), 0.6 * s, WARNA["menu_lain"])
+        put_text(img, f"{cur + 1}/{n}", (w - int(70 * s), y), 0.5 * s, WARNA["menu_lain"])
+
+    # Kekuatan filter: 5 kotak di kiri bawah
+    x = int(12 * s)
+    put_text(img, "KEKUATAN", (x, y), 0.45 * s, WARNA["menu_lain"])
+    x += text_w("KEKUATAN", 0.45 * s) + int(8 * s)
+    box = int(11 * s)
+    for i in range(5):
+        p1, p2 = (x + i * (box + int(4 * s)), y - box), (x + i * (box + int(4 * s)) + box, y)
+        cv2.rectangle(img, p1, p2, WARNA["menu_aktif"], -1 if i < level else 1)
+
+
+def draw_hud(img, show_help, rec_start, virtual_on, toast, now, status="", gif_progress=None, countdown=None):
+    h, w = img.shape[:2]
+    s = ui_scale(w)
+    if show_help:
+        for i, line in enumerate(HELP):
+            put_text(img, line, (10, int((28 + 24 * i) * s)), 0.5 * s, WARNA["teks_info"])
+
+    # Kolom kanan atas: indikator
+    x_right = w - int(10 * s)
+    y = int(38 * s)
+    if rec_start is not None:
+        secs = int(now - rec_start)
+        label = f"REC {secs // 60:02d}:{secs % 60:02d}"
+        tw = text_w(label, 0.7 * s, 2)
+        if int(now * 2) % 2 == 0:  # titik merah berkedip
+            cv2.circle(img, (x_right - tw - int(16 * s), y - int(8 * s)), int(8 * s), (0, 0, 255), -1)
+        put_text(img, label, (x_right - tw, y), 0.7 * s, (0, 0, 255), 2)
+        y += int(26 * s)
+    lines = []
+    if gif_progress is not None:
+        lines.append((gif_progress, (255, 150, 255)))
+    if virtual_on:
+        lines.append(("KAMERA VIRTUAL", (0, 255, 0)))
+    if status:
+        lines.append((status, (200, 200, 200)))
+    for text, color in lines:
+        put_text(img, text, (x_right - text_w(text, 0.5 * s), y), 0.5 * s, color)
+        y += int(24 * s)
+
+    if countdown is not None:
+        num = str(countdown)
+        sc = 6 * s
+        (tw, th), _ = cv2.getTextSize(num, cv2.FONT_HERSHEY_SIMPLEX, sc, int(12 * s))
+        put_text(img, num, ((w - tw) // 2, (h + th) // 2), sc, (255, 255, 255), int(12 * s))
+
+    if toast and now < toast[1]:
+        msg = toast[0]
+        put_text(img, msg, ((w - text_w(msg, 0.7 * s, 2)) // 2, h - int(70 * s)), 0.7 * s, (255, 255, 255), 2)
+
+
+# ---------------------------------------------------------------------
+# Foto, video, GIF, suara, kamera virtual
+# ---------------------------------------------------------------------
+
+def output_path(prefix, ext):
+    os.makedirs(HASIL_DIR, exist_ok=True)
+    stamp = time.strftime("%Y%m%d_%H%M%S") + f"_{int(time.time() * 1000) % 1000:03d}"
+    return os.path.join(HASIL_DIR, f"{prefix}_{stamp}{ext}")
+
+
+def save_photo(frame):
+    path = output_path("foto", ".jpg")
+    cv2.imwrite(path, frame)
+    return path
+
+
+def start_recording(frame_size):
+    path = output_path("video", ".mp4")
+    for fourcc in ("avc1", "mp4v"):  # H.264 kalau bisa (diputar di mana saja), cadangan MPEG-4
+        writer = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*fourcc), FPS_REKAM, frame_size)
+        if writer.isOpened():
+            return writer, path
+        writer.release()
+    return None, None
+
+
+def save_boomerang_gif(frames, times, path):
+    from PIL import Image
+    n = len(frames)
+    # Durasi tiap frame mengikuti waktu asli, supaya kecepatan GIF tetap wajar walau FPS turun
+    gaps = [max(20, int((b - a) * 1000)) for a, b in zip(times, times[1:])] + [int(1000 / GIF_FPS)]
+    seq = frames + frames[-2:0:-1]                      # maju lalu mundur = boomerang
+    durations = gaps + list(reversed(gaps[:max(0, n - 2)]))
+    images = [Image.fromarray(cv2.cvtColor(f, cv2.COLOR_BGR2RGB)) for f in seq]
+    images[0].save(path, save_all=True, append_images=images[1:], duration=durations, loop=0)
+
+
+class GifRecorder:
+    """Rekam beberapa detik, lalu simpan sebagai GIF boomerang (di thread terpisah supaya tidak macet)."""
+
+    def __init__(self):
+        self.frames = None
+        self.times = []
+        self.start = 0.0
+        self.next_t = 0.0
+        self.done = []  # diisi thread: path GIF, atau None kalau gagal
+        self.threads = []
+
+    @property
+    def capturing(self):
+        return self.frames is not None
+
+    @property
+    def busy(self):
+        return any(t.is_alive() for t in self.threads)
+
+    def begin(self, now):
+        self.frames, self.times, self.start, self.next_t = [], [], now, now
+
+    def add(self, frame, now):
+        """Kembalikan True saat rekaman selesai dan mulai disimpan."""
+        if self.frames is None or now < self.next_t:
+            return False
+        h, w = frame.shape[:2]
+        scale = min(1.0, GIF_LEBAR / w)
+        self.frames.append(cv2.resize(frame, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA))
+        self.times.append(now)
+        self.next_t = max(self.next_t + 1 / GIF_FPS, now)
+        if now - self.start < GIF_DETIK:
+            return False
+        frames, times, self.frames = self.frames, self.times, None
+        t = threading.Thread(target=self._save, args=(frames, times, output_path("gif", ".gif")))
+        t.start()
+        self.threads.append(t)
+        return True
+
+    def _save(self, frames, times, path):
+        try:
+            save_boomerang_gif(frames, times, path)
+            self.done.append(path)
+        except Exception as e:
+            print("Gagal menyimpan GIF:", e)
+            self.done.append(None)
+
+    def wait(self):
+        for t in self.threads:
+            t.join(timeout=20)
+
+
+SOUND_DIRS = ["/System/Library/Sounds",
+              "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/system"]
+
+
+def resolve_sound(name):
+    if os.path.isfile(name):
+        return name
+    for d in SOUND_DIRS:
+        for ext in (".aiff", ".aif"):
+            p = os.path.join(d, name + ext)
+            if os.path.isfile(p):
+                return p
+    return None
+
+
+class Suara:
+    def __init__(self, on):
+        self.available = shutil.which("afplay") is not None
+        self.on = on and self.available
+        self.paths = {k: resolve_sound(v) for k, v in SUARA.items()}
+
+    def play(self, event):
+        path = self.paths.get(event)
+        if self.on and path:
+            subprocess.Popen(["afplay", "-v", "0.5", path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+class VirtualCam:
+    """Kirim hasil ke kamera virtual OBS supaya bisa dipilih di Zoom / Google Meet."""
+
+    def __init__(self):
+        self.cam = None
+        self.failed = False
+        try:
+            import pyvirtualcam
+            self.lib = pyvirtualcam
+        except ImportError:
+            self.lib = None
+            self.failed = True
+            print("pyvirtualcam belum terinstall. Nyalakan lewat './retrolens.sh on --virtual' "
+                  "supaya terinstall otomatis.")
+
+    @property
+    def active(self):
+        return self.cam is not None
+
+    def send(self, frame):
+        if self.failed:
+            return
+        h, w = frame.shape[:2]
+        if self.cam is None:
+            try:
+                self.cam = self.lib.Camera(width=w, height=h, fps=FPS_REKAM, fmt=self.lib.PixelFormat.RGB)
+                print(f"Kamera virtual aktif ({self.cam.device}). Pilih kamera ini di Zoom / Meet.")
+            except Exception as e:
+                self.failed = True
+                print("Kamera virtual gagal dinyalakan:", e)
+                print("Pastikan OBS Studio sudah terinstall dan 'Start Virtual Camera' pernah "
+                      "diklik sekali di OBS. Retrolens tetap jalan tanpa kamera virtual.")
+                return
+        if (h, w) != (self.cam.height, self.cam.width):
+            frame = cv2.resize(frame, (self.cam.width, self.cam.height))
+        self.cam.send(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+
+    def close(self):
+        if self.cam is not None:
+            self.cam.close()
+
+
+# ---------------------------------------------------------------------
+# Program utama
+# ---------------------------------------------------------------------
+
+def main():
+    parser = argparse.ArgumentParser(description="Retrolens - filter kamera dengan gestur tangan")
+    parser.add_argument("kamera", nargs="?", help="nomor kamera (0, 1, ...) atau URL stream HP")
+    parser.add_argument("--virtual", action="store_true",
+                        help="kirim hasil ke kamera virtual OBS (untuk Zoom / Google Meet)")
+    args = parser.parse_args()
+
+    camera = CAMERA if args.kamera is None else args.kamera
+    camera_source = int(camera) if str(camera).isdigit() else camera
+
+    BaseOptions = mp.tasks.BaseOptions
+    VisionRunningMode = mp.tasks.vision.RunningMode
+    landmarker = mp.tasks.vision.HandLandmarker.create_from_options(
+        mp.tasks.vision.HandLandmarkerOptions(
+            base_options=BaseOptions(model_asset_path=os.path.join(HERE, 'hand_landmarker.task')),
+            running_mode=VisionRunningMode.VIDEO,
+            num_hands=2,
+            min_hand_detection_confidence=0.7,
+            min_hand_presence_confidence=0.7,
+            min_tracking_confidence=0.7,
+        ))
+
+    segmenter = None
+    try:
+        segmenter = mp.tasks.vision.ImageSegmenter.create_from_options(
+            mp.tasks.vision.ImageSegmenterOptions(
+                base_options=BaseOptions(model_asset_path=os.path.join(HERE, 'selfie_segmenter.tflite')),
+                running_mode=VisionRunningMode.VIDEO,
+                output_category_mask=True,
+            ))
+    except Exception as e:
+        print("Segmenter tidak tersedia (pastikan file selfie_segmenter.tflite ada)", e)
+
+    face_model = os.path.join(HERE, 'face_landmarker.task')
+    face_landmarker = None
+
+    def ensure_face_landmarker():
+        nonlocal face_landmarker
+        if face_landmarker is None and os.path.isfile(face_model):
+            face_landmarker = mp.tasks.vision.FaceLandmarker.create_from_options(
+                mp.tasks.vision.FaceLandmarkerOptions(
+                    base_options=BaseOptions(model_asset_path=face_model),
+                    running_mode=VisionRunningMode.VIDEO,
+                    num_faces=2,
+                ))
+        return face_landmarker is not None
+
+    cap = cv2.VideoCapture(camera_source)
+    if not cap.isOpened():
+        print(f"Kamera '{camera}' tidak bisa dibuka. Cek nomor kamera / URL HP, "
+              "pastikan HP & Mac di Wi-Fi yang sama, dan izin kamera sudah diberikan.")
+        sys.exit(1)
+    cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)  # kurangi delay untuk stream dari HP
+
+    galaxy_bg = make_galaxy_bg()
+    virtual = VirtualCam() if args.virtual else None
+    sound = Suara(SUARA_AKTIF)
+    gif = GifRecorder()
+
+    print("Membuka Kamera... Tekan 'q' atau Esc di keyboard untuk keluar.")
+
+    # Berhenti dengan rapi saat dimatikan dari luar (./retrolens.sh off atau Ctrl+C)
+    running = True
+
+    def stop(*_):
+        nonlocal running
+        running = False
+
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+
+    st = SimpleNamespace(
+        current={"A": 0, "B": 1}, level=KEKUATAN_AWAL, dual=False, face=0, eco=MODE_HEMAT,
+        lenses={}, show_help=True, fullscreen=False, fullscreen_pending=False,
+        writer=None, rec_path=None, rec_start=None, rec_frames=0, rec_size=None,
+        toast=None, flash_until=0.0, countdown_end=None, last_tick=None,
+        g_cur=None, g_slot="A", g_since=0.0, g_fired=None, g_last=0.0, last_action=0.0,
+        fps=0.0, prev_time=None, last_ts=0,
+    )
+
+    def say(msg, dur=2.5):
+        st.toast = (msg, time.time() + dur)
+
+    def change_filter(slot, step):
+        st.current[slot] = (st.current[slot] + step) % len(FILTERS)
+        sound.play("filter")
+
+    def change_level(step):
+        st.level = min(5, max(1, st.level + step))
+        say(f"Kekuatan filter: {st.level}/5", 1.5)
+        sound.play("kekuatan")
+
+    def start_countdown():
+        if st.countdown_end is None:
+            st.countdown_end = time.time() + HITUNG_MUNDUR
+            st.last_tick = None
+
+    def take_photo(frame):
+        path = save_photo(frame)
+        st.flash_until = time.time() + 0.15
+        say(f"Foto disimpan: {FOLDER_HASIL}/{os.path.basename(path)}")
+        sound.play("foto")
+        print("Foto disimpan:", path)
+
+    def toggle_record(frame_size):
+        if st.writer is None:
+            st.rec_size = frame_size
+            st.writer, st.rec_path = start_recording(frame_size)
+            if st.writer is None:
+                say("Gagal mulai merekam")
+                return
+            st.rec_start, st.rec_frames = time.time(), 0
+            say("Merekam... tekan r lagi untuk berhenti", 2.0)
         else:
-            gesture_triggered = False
+            st.writer.release()
+            st.writer = None
+            say(f"Video disimpan: {FOLDER_HASIL}/{os.path.basename(st.rec_path)}", 3.0)
+            print("Video disimpan:", st.rec_path)
+        sound.play("rekam")
 
-        for hand_lms in results.hand_landmarks:
-            for id, lm in enumerate(hand_lms):
-                cx, cy = int(lm.x * w), int(lm.y * h)
-                if id in [4, 8]:
-                    pts_portal.append([cx, cy])
-                    cv2.circle(img, (cx, cy), 8, (255, 255, 0), cv2.FILLED)
+    failed_reads = 0
+    while running:
+        success, img = cap.read()
+        if not success:
+            # Kamera macOS butuh pemanasan: frame awal sering gagal.
+            failed_reads += 1
+            if failed_reads > 50:
+                print("Kamera tidak mengirim frame. Keluar.")
+                break
+            time.sleep(0.05)
+            continue
+        failed_reads = 0
 
-        # 4 POIN -> PORTAL MIRING (Polygon)
-        if len(pts_portal) == 4:
-            pts_portal.sort(key=lambda p: p[1])
-            top_pts = pts_portal[:2]
-            bottom_pts = pts_portal[2:]
-            top_pts.sort(key=lambda p: p[0])
-            bottom_pts.sort(key=lambda p: p[0])
-            
-            poly_pts = np.array([top_pts[0], top_pts[1], bottom_pts[1], bottom_pts[0]], dtype=np.int32)
-            
-            x, y, bw, bh = cv2.boundingRect(poly_pts)
-            x, y = max(0, x), max(0, y)
-            bw, bh = min(w - x, bw), min(h - y, bh)
-            
-            if bw > 0 and bh > 0:
-                roi = img[y:y+bh, x:x+bw].copy()
-                filtered_roi = apply_filter(roi, filter_name, x, y, mask_person, frame_galaxy)
-                
-                mask = np.zeros((bh, bw), dtype=np.uint8)
-                poly_roi = poly_pts - [x, y]
-                cv2.fillPoly(mask, [poly_roi], 255)
-                mask_3ch = cv2.cvtColor(mask, cv2.COLOR_GRAY2BGR)
-                
-                img[y:y+bh, x:x+bw] = np.where(mask_3ch == 255, filtered_roi, roi)
-                
-                cv2.polylines(img, [poly_pts], True, (255, 255, 255), 2)
-                
-                # --- PARTIKEL GLOW DI TEPI PORTAL ---
-                for i in range(4):
-                    pt1 = poly_pts[i]
-                    pt2 = poly_pts[(i+1)%4]
-                    for _ in range(5):
-                        alpha = np.random.random()
-                        px = int(pt1[0] * alpha + pt2[0] * (1 - alpha)) + np.random.randint(-15, 15)
-                        py = int(pt1[1] * alpha + pt2[1] * (1 - alpha)) + np.random.randint(-15, 15)
-                        cv2.circle(img, (px, py), np.random.randint(1, 4), (0, 255, 255), -1)
+        now = time.time()
+        if st.prev_time is not None and now > st.prev_time:
+            inst = 1 / (now - st.prev_time)
+            st.fps = inst if st.fps == 0 else st.fps * 0.9 + inst * 0.1
+        st.prev_time = now
 
-                cv2.putText(img, f"PORTAL: {filter_name}", (top_pts[0][0], top_pts[0][1] - 10), 
-                            cv2.FONT_HERSHEY_PLAIN, 1.5, (255, 255, 255), 2)
+        img = cv2.flip(img, 1)
+        h, w = img.shape[:2]
 
-    # Overlay Teks
-    cv2.putText(img, "Ganti Filter: Jempol & Kelingking", (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
-    cv2.putText(img, f"Filter Aktif: {filters[current_filter]}", (10, 60), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 2)
+        if galaxy_bg.shape[0] < h or galaxy_bg.shape[1] < w:
+            # Kamera HP bisa lebih besar / potret: perbesar latar galaxy supaya muat
+            galaxy_bg = cv2.resize(galaxy_bg, (max(w, galaxy_bg.shape[1]), max(h, galaxy_bg.shape[0])),
+                                   interpolation=cv2.INTER_NEAREST)
+        frame_galaxy = galaxy_bg[:h, :w]
 
-    cv2.imshow('RETROLENS Pake Python', img)
-    
-    key = cv2.waitKey(1) & 0xFF
-    if key == ord('q'):
-        break
+        # Mode hemat: AI membaca gambar kecil; hasilnya (koordinat 0-1) tetap dipakai di gambar asli
+        det = img
+        if st.eco and w > LEBAR_DETEKSI:
+            det = cv2.resize(img, (LEBAR_DETEKSI, int(h * LEBAR_DETEKSI / w)), interpolation=cv2.INTER_AREA)
+        mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(det, cv2.COLOR_BGR2RGB))
+        timestamp_ms = max(time.monotonic_ns() // 1_000_000, st.last_ts + 1)
+        st.last_ts = timestamp_ms
+        results = landmarker.detect_for_video(mp_image, timestamp_ms)
+        hands = [[(lm.x * w, lm.y * h) for lm in lms] for lms in (results.hand_landmarks or [])]
+        slots = assign_slots(hands, w)
 
-cap.release()
-cv2.destroyAllWindows()
+        # --- Gestur: harus ditahan sebentar, lalu ada jeda sebelum aksi berikutnya ---
+        g, gi = detect_gesture(hands)
+        if g is not None:
+            st.g_last = now
+        if g != st.g_cur and (g is not None or now - st.g_last > 0.2):
+            st.g_cur, st.g_since, st.g_fired = g, now, None
+            st.g_slot = slots[gi] if st.dual and gi is not None and gi < len(slots) and slots[gi] else "A"
+        if st.g_cur and now - st.g_since >= GESTUR_TAHAN:
+            first = st.g_fired is None and now - st.last_action >= JEDA_GANTI_FILTER
+            repeat = (st.g_cur in ("naik", "turun") and st.g_fired is not None
+                      and now - st.g_fired >= JEDA_GANTI_FILTER)
+            if first or repeat:
+                st.g_fired = st.last_action = now
+                if st.g_cur == "maju":
+                    change_filter(st.g_slot, 1)
+                elif st.g_cur == "mundur":
+                    change_filter(st.g_slot, -1)
+                elif st.g_cur == "naik":
+                    change_level(1)
+                elif st.g_cur == "turun":
+                    change_level(-1)
+                elif st.g_cur == "foto":
+                    start_countdown()
+
+        # --- Lensa: dihaluskan, dan tetap tampil sebentar kalau jari sesaat hilang ---
+        found = detect_lenses(hands, st.dual, w)
+        for slot in ("A", "B"):
+            new, old = found.get(slot), st.lenses.get(slot)
+            if new is not None:
+                prev = old[0] if old is not None and now - old[1] < LENSA_TAHAN else None
+                if prev is None:
+                    sound.play("lensa")
+                st.lenses[slot] = (smooth_lens(prev, new, w), now)
+            elif old is not None and now - old[1] > LENSA_TAHAN:
+                del st.lenses[slot]
+
+        # --- Filter wajah (digambar sebelum lensa, supaya ikut kena efek lensa) ---
+        face_name = FILTER_WAJAH[st.face]
+        if face_name != "OFF" and face_landmarker is not None:
+            face_res = face_landmarker.detect_for_video(mp_image, timestamp_ms)
+            for lms in face_res.face_landmarks or []:
+                draw_face(img, [(lm.x * w, lm.y * h) for lm in lms], face_name, now)
+
+        for p in hands:
+            for i in (4, 8):
+                cv2.circle(img, (int(p[i][0]), int(p[i][1])), 8, WARNA["titik_jari"], cv2.FILLED)
+
+        if st.lenses:
+            mask_person = None
+            if segmenter is not None and any(FILTERS[st.current[sl]] == "GALAXY" for sl in st.lenses):
+                seg_result = segmenter.segment_for_video(mp_image, timestamp_ms)
+                if seg_result.category_mask is not None:
+                    mask_person = seg_result.category_mask.numpy_view()
+                    if mask_person.shape != (h, w):
+                        mask_person = cv2.resize(mask_person, (w, h), interpolation=cv2.INTER_NEAREST)
+            for slot, (lens, _) in sorted(st.lenses.items()):
+                draw_lens(img, lens, FILTERS[st.current[slot]], mask_person, frame_galaxy, now, st.level)
+
+        # --- Timer foto ---
+        countdown = None
+        if st.countdown_end is not None:
+            remaining = st.countdown_end - now
+            if remaining <= 0:
+                st.countdown_end = None
+                take_photo(img)
+            else:
+                countdown = math.ceil(remaining)
+                if countdown != st.last_tick:
+                    st.last_tick = countdown
+                    sound.play("hitung")
+
+        # img sekarang = hasil bersih (tanpa tulisan bantuan) untuk foto, video, GIF & kamera virtual
+        if st.writer is not None:
+            frame_out = img if (w, h) == st.rec_size else cv2.resize(img, st.rec_size)
+            target = int((now - st.rec_start) * FPS_REKAM) + 1  # jaga kecepatan video sesuai waktu asli
+            while st.rec_frames < target:
+                st.writer.write(frame_out)
+                st.rec_frames += 1
+        if gif.add(img, now):
+            say("Membuat GIF...", 1.5)
+        while gif.done:
+            path = gif.done.pop(0)
+            if path:
+                say(f"GIF disimpan: {FOLDER_HASIL}/{os.path.basename(path)}", 3.0)
+                sound.play("gif")
+                print("GIF disimpan:", path)
+            else:
+                say("Gagal menyimpan GIF")
+        if virtual is not None:
+            virtual.send(img)
+
+        # --- Tampilan di layar ---
+        display = img.copy()
+        if now < st.flash_until:
+            display = cv2.addWeighted(display, 0.4, np.full_like(display, 255), 0.6, 0)
+        draw_menu(display, st.current, st.level, st.dual)
+        status = [f"FPS {st.fps:.0f}"]
+        if st.eco:
+            status.append("HEMAT")
+        if face_name != "OFF":
+            status.append(f"WAJAH: {face_name}")
+        if not sound.on:
+            status.append("SUARA OFF")
+        gif_progress = None
+        if gif.capturing:
+            gif_progress = f"GIF {now - gif.start:.1f}/{GIF_DETIK}s"
+        elif gif.busy:
+            gif_progress = "Membuat GIF..."
+        draw_hud(display, st.show_help, st.rec_start if st.writer is not None else None,
+                 virtual is not None and virtual.active, st.toast, now, " | ".join(status),
+                 gif_progress, countdown)
+        cv2.imshow(WINDOW, display)
+        if st.fullscreen_pending:
+            st.fullscreen_pending = False
+            cv2.setWindowProperty(WINDOW, cv2.WND_PROP_FULLSCREEN,
+                                  cv2.WINDOW_FULLSCREEN if st.fullscreen else cv2.WINDOW_NORMAL)
+
+        # --- Keyboard ---
+        key = cv2.waitKey(1) & 0xFF
+        if key in (ord('q'), ord('Q'), 27):  # q atau Esc
+            break
+        elif key in (ord('s'), ord('S')):
+            take_photo(img)
+        elif key in (ord('t'), ord('T')):
+            start_countdown()
+        elif key in (ord('r'), ord('R')):
+            toggle_record((w, h))
+        elif key in (ord('g'), ord('G')):
+            if not gif.capturing:
+                gif.begin(now)
+                say(f"Merekam GIF {GIF_DETIK} detik...", 1.5)
+        elif key in (ord('n'), ord('N')):
+            change_filter("A", 1)
+        elif key in (ord('p'), ord('P')):
+            change_filter("A", -1)
+        elif key == ord('.'):
+            change_filter("B", 1)
+        elif key == ord(','):
+            change_filter("B", -1)
+        elif key in (ord('+'), ord('=')):
+            change_level(1)
+        elif key in (ord('-'), ord('_')):
+            change_level(-1)
+        elif key in (ord('m'), ord('M')):
+            st.dual = not st.dual
+            st.lenses.clear()
+            say("Mode: 2 lensa bulat (n/p = kiri, ./, = kanan)" if st.dual else "Mode: lensa kotak")
+        elif key in (ord('w'), ord('W')):
+            st.face = (st.face + 1) % len(FILTER_WAJAH)
+            if st.face and not ensure_face_landmarker():
+                st.face = 0
+                say("Model wajah (face_landmarker.task) tidak ditemukan")
+            else:
+                say(f"Filter wajah: {FILTER_WAJAH[st.face]}", 1.5)
+                sound.play("wajah")
+        elif key in (ord('f'), ord('F')):
+            st.fullscreen = not st.fullscreen
+            cv2.destroyWindow(WINDOW)
+            cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL if st.fullscreen else cv2.WINDOW_AUTOSIZE)
+            st.fullscreen_pending = st.fullscreen
+        elif key in (ord('v'), ord('V')):
+            if sound.available:
+                sound.on = not sound.on
+                say("Suara: ON" if sound.on else "Suara: OFF", 1.5)
+            else:
+                say("Suara tidak tersedia di komputer ini")
+        elif key in (ord('e'), ord('E')):
+            st.eco = not st.eco
+            say("Mode hemat: ON" if st.eco else "Mode hemat: OFF (deteksi resolusi penuh)", 1.5)
+        elif key in (ord('h'), ord('H')):
+            st.show_help = not st.show_help
+
+    if st.writer is not None:
+        st.writer.release()
+        print("Video disimpan:", st.rec_path)
+    gif.wait()
+    if virtual is not None:
+        virtual.close()
+    cap.release()
+    landmarker.close()
+    if segmenter is not None:
+        segmenter.close()
+    if face_landmarker is not None:
+        face_landmarker.close()
+    cv2.destroyAllWindows()
+
+
+if __name__ == "__main__":
+    main()
