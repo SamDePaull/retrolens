@@ -2,6 +2,10 @@
 
 Aplikasi filter kamera interaktif menggunakan gesture tangan (hand tracking) dengan MediaPipe dan OpenCV. Anda dapat membuat "portal" dengan jari Anda yang akan menerapkan berbagai filter menarik (Mono, Dual-Tone, Pixelate, Invert, Sepia, Blur, Thermal, Sketch, Glitch, Neon, Galaxy, VHS, ASCII, Kaleidoskop, Kartun).
 
+## Kredit
+- **Retrolens versi awal** (portal 4 jari dan 11 filter pertama) dibuat oleh [kurtubi01](https://github.com/kurtubi01/hand_tracking).
+- **Dikembangkan lebih lanjut oleh [Sam](https://github.com/SamDePaull):** script on/off, dukungan kamera HP/iPhone, lensa bulat & mode 2 lensa, 4 filter baru, kekuatan filter, filter wajah, foto/video/GIF, kamera virtual, suara efek, dan lainnya.
+
 ## Persyaratan Sistem
 - Python 3.7 atau lebih baru
 - Webcam
