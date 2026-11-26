@@ -92,6 +92,13 @@ SUARA = {
     "seri":     "Purr",
     "pilih":    "Tink",
     "hapus":    "Blow",
+    "makan":    "Pop",
+    "pedas":    "Basso",
+    "tembak":   "Pop",
+    "pecah":    "Glass",
+    "kaleng":   "Tink",
+    "benar":    "Glass",
+    "salah":    "Basso",
 }
 
 # Performa: deteksi tangan/wajah di gambar yang diperkecil (tampilan tetap tajam).
@@ -109,7 +116,7 @@ FILTERS = ["MONO", "DUAL-TONE", "PIXELATE", "INVERT", "SEPIA", "BLUR", "THERMAL"
 FILTER_WAJAH = ["OFF", "KACAMATA", "LASER", "KUMIS"]
 
 MODES = ["FILTER", "POKE", "JARI", "GITAR", "GAME"]
-GAMES = list(games.GAME_CLASSES)  # POTONG, RITME, SUIT, GAMBAR
+GAMES = list(games.GAME_CLASSES)  # POTONG, RITME, SUIT, GAMBAR, MAKAN, PISTOL, HITUNG
 
 HELP_LENSA = [
     "Lensa: 2 tangan = kotak | 1 tangan bentuk C = bulat | m = mode 2 lensa bulat",
@@ -1109,7 +1116,10 @@ def main():
         if mode == "GITAR":
             get_synth()
         if mode in GAMES:
-            get_game(mode).enter(time.time())
+            game = get_game(mode)
+            if game.NEEDS_FACE:
+                game.face_ok = ensure_face_landmarker()
+            game.enter(time.time())
         say({"FILTER": "Mode FILTER: buat lensa dengan jari",
              "POKE": "Mode POKE: kepalkan tangan untuk memegang bola",
              "JARI": "Mode JARI: tunjukkan jari-jarimu",
@@ -1117,7 +1127,10 @@ def main():
              "POTONG": "POTONG BUAH: ayunkan telunjuk untuk menebas!",
              "RITME": "RITME: pilih lagu dulu",
              "SUIT": "SUIT: angkat tanganmu untuk mulai",
-             "GAMBAR": "GAMBAR: telunjuk tegak untuk menggambar"}[mode], 2.5)
+             "GAMBAR": "GAMBAR: telunjuk tegak untuk menggambar",
+             "MAKAN": "MAKAN: buka mulut untuk menangkap makanan!",
+             "PISTOL": "PISTOL JARI: bidik, lalu hentakkan tangan ke atas",
+             "HITUNG": "HITUNG CEPAT: jawab dengan jumlah jari"}[mode], 2.5)
 
     def handle_click(name, now):
         sound.play("filter")
@@ -1306,10 +1319,16 @@ def main():
 
         # --- Filter wajah (digambar sebelum lensa, supaya ikut kena efek lensa) ---
         face_name = FILTER_WAJAH[st.face]
-        if face_name != "OFF" and face_landmarker is not None:
+        game_face = game is not None and game.NEEDS_FACE
+        faces = []
+        if (face_name != "OFF" or game_face) and face_landmarker is not None:
             face_res = face_landmarker.detect_for_video(mp_image, timestamp_ms)
-            for lms in face_res.face_landmarks or []:
-                draw_face(img, [(lm.x * w, lm.y * h) for lm in lms], face_name, now)
+            faces = [[(lm.x * w, lm.y * h) for lm in lms] for lms in face_res.face_landmarks or []]
+            if face_name != "OFF":
+                for f in faces:
+                    draw_face(img, f, face_name, now)
+        if game_face:
+            game.faces = faces
 
         hide = (mask_person != 0) if (mask_person is not None and poke.MAKHLUK_DI_BELAKANG) else None
         world.draw(img, now, hide, hands if st.zap_hands else None)

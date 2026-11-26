@@ -108,6 +108,9 @@ Pengaturan gitar (chord, posisi senar, volume) ada di bagian atas `gitar.py`.
 | **RITME** | Pilih lagu (Twinkle Twinkle, Frere Jacques, Happy Birthday, Ode to Joy, Fur Elise). Not jatuh di 4 jalur, **masukkan telunjuk ke kotak jalur tepat saat not sampai garis**. Setiap not yang kena ikut berbunyi, jadi kamu memainkan lagunya. Nilai akhir S/A/B/C/D |
 | **SUIT** | Batu-gunting-kertas melawan komputer. Kepal = BATU, telunjuk + jari tengah = GUNTING, telapak terbuka = KERTAS. Ikuti hitungan lalu tahan tanganmu. Pertama menang 3 = juara |
 | **GAMBAR** | Hanya telunjuk tegak = menggambar, telunjuk + jari tengah = pindah tanpa menggambar. Sentuh kotak di kiri untuk warna, penghapus, ukuran kuas, atau hapus semua. Telapak terbuka ditahan 1,5 detik = hapus semua |
+| **MAKAN** | Makanan jatuh dari atas, **buka mulut lebar-lebar** saat makanan sampai di mulutmu. Bintang emas = +3. Jangan makan CABAI atau TULANG (3 nyawa). Butuh `face_landmarker.task` (diunduh otomatis oleh `./retrolens.sh on`) |
+| **PISTOL** | Bentuk pistol (telunjuk lurus, jari lain ditekuk), bidik botol di pagar, lalu **hentakkan tangan ke atas** = DOR! Botol +1, botol emas +5, kaleng yang dilempar ke udara +2 (tembak lagi sebelum jatuh = makin besar). 60 detik |
+| **HITUNG** | Soal hitungan muncul, jawab dengan **jumlah jari** (dua tangan = 0-10, kepal = 0). Tahan sampai lingkaran penuh. Mulai dari tambah, lalu kurang, lalu tiga angka. Waktu per soal makin pendek. 3 nyawa |
 
 Tombol di dalam permainan (MAIN LAGI, pilih lagu, palet) bisa diklik mouse atau dicubit di udara. Skor tertinggi tersimpan di `skor.json`.
 
