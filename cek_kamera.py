@@ -1,7 +1,7 @@
 """Tampilkan semua kamera yang terdeteksi beserta nomornya.
 
 Jalankan: ./retrolens.sh kamera
-Lalu pakai nomornya, mis: ./retrolens.sh on 2
+Lalu pakai: ./retrolens.sh on cam (Mac), ./retrolens.sh on cam 1 (iPhone), atau nomornya, mis: ./retrolens.sh on 2
 Tambahkan --list untuk daftar teks saja (tanpa jendela).
 """
 import contextlib
@@ -30,7 +30,7 @@ def quiet_stderr():
 
 
 def grab(index):
-    cap = cv2.VideoCapture(index)
+    cap = cv2.VideoCapture(index, cv2.CAP_AVFOUNDATION) if sys.platform == "darwin" else cv2.VideoCapture(index)
     try:
         if not cap.isOpened():
             return None
@@ -48,7 +48,16 @@ def grab(index):
         cap.release()
 
 
-def make_tile(frame, index):
+def camera_names():
+    """{nomor: nama} dari OpenCV (kosong kalau versi OpenCV ini tidak bisa membaca nama kamera)."""
+    try:
+        backend = cv2.CAP_AVFOUNDATION if sys.platform == "darwin" else cv2.CAP_ANY
+        return {d.cam_idx: d.cam_name for d in cv2.videoio_registry.enumerateDevices(backend)}
+    except (AttributeError, cv2.error):
+        return {}
+
+
+def make_tile(frame, index, name=""):
     h, w = frame.shape[:2]
     scale = min(TILE_W / w, TILE_H / h)
     small = cv2.resize(frame, (int(w * scale), int(h * scale)))
@@ -58,28 +67,33 @@ def make_tile(frame, index):
     label = f"KAMERA {index}"
     cv2.putText(tile, label, (12, 42), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (0, 0, 0), 6)
     cv2.putText(tile, label, (12, 42), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (0, 255, 255), 2)
+    if name:  # nama kamera (huruf non-ASCII diganti supaya tidak jadi tanda tanya di OpenCV)
+        name = name.encode("ascii", "replace").decode()
+        cv2.putText(tile, name, (12, 76), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 0), 5)
+        cv2.putText(tile, name, (12, 76), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
     return tile
 
 
 print("Mencari kamera...")
+names = camera_names()
 found = []
 for i in range(MAX_INDEX):
     with quiet_stderr():
         frame = grab(i)
     if frame is not None:
         h, w = frame.shape[:2]
-        print(f"  Kamera {i}: {w}x{h}")
+        print(f"  Kamera {i}: {w}x{h}" + (f"  ({names[i]})" if names.get(i) else ""))
         found.append((i, frame))
 
 if not found:
     print("Tidak ada kamera yang terdeteksi.")
     sys.exit(1)
 
-print("Pakai nomornya, mis: ./retrolens.sh on 1")
+print("Pakai: ./retrolens.sh on cam (kamera Mac) | ./retrolens.sh on cam 1 (iPhone) | atau nomornya, mis: ./retrolens.sh on 2")
 if "--list" in sys.argv:
     sys.exit(0)
 
-tiles = [make_tile(f, i) for i, f in found]
+tiles = [make_tile(f, i, names.get(i, "")) for i, f in found]
 cols = min(3, len(tiles))
 while len(tiles) % cols:
     tiles.append(np.zeros_like(tiles[0]))

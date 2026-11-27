@@ -24,16 +24,20 @@ Dari jendela kamera, tekan **`q`** atau **Esc** untuk mematikan.
 
 ### Pakai Kamera HP
 ```bash
-./retrolens.sh on 1                                # iPhone (Continuity Camera), DroidCam, atau Iriun; coba 1, 2, 3
+./retrolens.sh on cam                              # kamera Mac (sama dengan ./retrolens.sh on)
+./retrolens.sh on cam 1                            # kamera iPhone (Continuity Camera)
+./retrolens.sh on 2                                # nomor kamera langsung, mis. DroidCam atau Iriun
 ./retrolens.sh on http://192.168.1.5:8080/video    # stream Wi-Fi dari aplikasi seperti IP Webcam (Android)
 ```
-Tidak tahu nomornya? Jalankan `./retrolens.sh kamera`. Perintah ini menampilkan potret dari setiap kamera yang terdeteksi beserta nomornya.
+`cam` dan `cam 1` mencari kamera lewat **namanya**, jadi tidak tertukar walaupun nomor kamera bergeser saat iPhone tersambung. Kalau kamera iPhone tidak ditemukan, pastikan iPhone di dekat Mac dengan layar terkunci, Wi-Fi & Bluetooth menyala, login Apple ID yang sama, dan Continuity Camera aktif (iPhone: Pengaturan > Umum > AirPlay & Continuity).
 
-Untuk mengganti kamera bawaan secara permanen, ubah `CAMERA = 0` di bagian atas `main.py`.
+Tidak tahu nomornya? Jalankan `./retrolens.sh kamera`. Perintah ini menampilkan potret dari setiap kamera yang terdeteksi beserta nomor dan namanya.
+
+Untuk mengganti kamera bawaan secara permanen, ubah `CAMERA = "mac"` di bagian atas `main.py` (mis. jadi `"iphone"`).
 
 ### Kamera Virtual (Zoom / Google Meet)
 ```bash
-./retrolens.sh on --virtual      # atau: ./retrolens.sh on 1 --virtual
+./retrolens.sh on --virtual      # atau: ./retrolens.sh on cam 1 --virtual (iPhone)
 ```
 Butuh [OBS Studio](https://obsproject.com) versi 30 atau lebih baru. Buka OBS sekali, klik **Start Virtual Camera**, izinkan System Extension di System Settings, lalu tutup OBS. Setelah itu pilih **OBS Virtual Camera** sebagai kamera di Zoom / Meet.
 
@@ -90,7 +94,7 @@ python main.py
 ## Cara Penggunaan Fitur
 
 ### Mode
-Di atas layar ada tombol mode: **FILTER**, **POKE**, **JARI**, **GITAR**, dan **GAME** (membuka pilihan permainan). Untuk berganti mode, **klik tombolnya pakai mouse**, atau **arahkan jempol+telunjuk ke tombol lalu cubit** (tanpa menyentuh laptop).
+Di atas layar ada tombol mode: **FILTER**, **POKE**, **JARI**, **GITAR**, **KEKUATAN**, dan **GAME** (membuka pilihan permainan). Untuk berganti mode, **klik tombolnya pakai mouse**, atau **arahkan jempol+telunjuk ke tombol lalu cubit** (tanpa menyentuh laptop).
 
 | Mode | Isi |
 |---|---|
@@ -98,8 +102,9 @@ Di atas layar ada tombol mode: **FILTER**, **POKE**, **JARI**, **GITAR**, dan **
 | POKE | Lempar bola, makhluk, tangkap, petir (lihat *Mode Poke*) |
 | JARI | Kerangka tangan, status setiap jari (hijau = tegak, merah = terlipat), dan angka jumlah jari tegak (0-10) |
 | GITAR | 6 senar di layar. Tangan **kiri** memilih chord dari jumlah jari tegak (kepal = Em, 1 = C, 2 = G, 3 = Am, 4 = F, 5 = D). Tangan **kanan** menggenjreng: gerakkan telunjuk naik/turun melewati senar |
+| KEKUATAN | Kendalikan partikel energi seperti punya kekuatan super. Satu tangan **menunjuk**: kubus kawat 3D ikut ujung telunjuk. Tangan lain: **kepal** = partikel memadat jadi bola, **buka lebar dengan cepat** = MELEDAK dan kekuatan berganti warna & bentuk (MATAHARI, PETIR, GALAKSI, KRISTAL, PLASMA, CINTA, API). Kepal sampai lingkaran penuh lalu **hentakkan tangan** = bola energi dilempar dan meledak, lalu partikel kembali ke kubus |
 
-Pengaturan gitar (chord, posisi senar, volume) ada di bagian atas `gitar.py`.
+Pengaturan gitar (chord, posisi senar, volume) ada di bagian atas `gitar.py`. Pengaturan mode KEKUATAN (jumlah partikel, ukuran kubus, kepekaan ledakan & lemparan) ada di bagian atas `kekuatan.py`.
 
 ### Permainan (tombol GAME)
 | Permainan | Cara main |
@@ -116,14 +121,17 @@ Tombol di dalam permainan (MAIN LAGI, pilih lagu, palet) bisa diklik mouse atau 
 
 ### Lensa
 - **Lensa Kotak:** Gunakan ujung telunjuk dan jempol dari **kedua** tangan Anda (total 4 jari). Portal persegi empat terbentuk di antara keempat jari, dan efek filter muncul di dalamnya.
+- **Lensa Segitiga:** Dengan dua tangan, **pertemukan ujung kedua telunjuk** di atas dan **renggangkan kedua jempol** di bawah, seperti membentuk segitiga. Portal segitiga terbentuk di antara ketiga titik itu.
 - **Lensa Bulat:** Cukup **satu** tangan: buka jempol dan telunjuk seperti huruf C.
 - **Mode 2 Lensa (`m`):** Setiap tangan membuat lensa bulat sendiri dengan filter berbeda. Lensa kiri diganti dengan `n`/`p`, lensa kanan dengan `.`/`,`, atau lewat gestur di tangan masing-masing.
 
 ### Gestur
 | Gestur | Fungsi |
 |---|---|
-| Ujung jempol + kelingking bersentuhan (atau kedua ujung telunjuk) | Filter berikutnya |
-| Ujung jempol + jari tengah bersentuhan (telunjuk tetap terbuka) | Filter sebelumnya |
+| **Cubit** (ujung jempol + telunjuk ditempelkan cepat) dengan tangan **kanan** | Filter berikutnya |
+| **Cubit** dengan tangan **kiri** | Filter sebelumnya |
+| **Jentik jari** dengan tangan **kanan** / **kiri** | Filter berikutnya / sebelumnya |
+| Ujung jempol + kelingking bersentuhan | Filter berikutnya |
 | Kepal tangan, jempol ke **atas** / ke **bawah** | Kekuatan filter naik / turun (tahan untuk mengulang). Tidak aktif di mode Poke, pakai `+`/`-` |
 | Tanda **V** dengan **dua tangan**, tahan 1,5 detik (ada lingkaran progres) | Foto dengan hitung mundur 3 detik |
 

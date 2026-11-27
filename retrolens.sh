@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Retrolens - nyalakan / matikan aplikasi dengan satu perintah.
 #
-#   ./retrolens.sh on       -> nyalakan (otomatis siapkan venv & library kalau belum ada)
-#   ./retrolens.sh on 1     -> nyalakan pakai kamera lain (mis. iPhone)
+#   ./retrolens.sh on       -> nyalakan dengan kamera Mac (otomatis siapkan venv & library kalau belum ada)
+#   ./retrolens.sh on cam   -> kamera Mac (dicari lewat nama, tidak tertukar walau iPhone tersambung)
+#   ./retrolens.sh on cam 1 -> kamera iPhone (Continuity Camera)
+#   ./retrolens.sh on 2     -> nomor kamera langsung (lihat ./retrolens.sh kamera)
 #   ./retrolens.sh on http://192.168.1.5:8080/video  -> pakai kamera HP lewat Wi-Fi
 #   ./retrolens.sh on 1 --virtual  -> sekalian kirim ke kamera virtual OBS (Zoom / Meet)
 #   ./retrolens.sh off      -> matikan
@@ -54,12 +56,21 @@ setup() {
 }
 
 on() {
-  local cam="" virtual="" arg
-  for arg in "$@"; do
-    case "$arg" in
-      --virtual) virtual=1 ;;
-      *)         cam="$arg" ;;
+  local cam="" virtual="" args=()
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --virtual) virtual=1; args+=(--virtual) ;;
+      cam)
+        # cam = kamera Mac, cam 0 = kamera Mac, cam 1 = kamera iPhone
+        case "${2:-}" in
+          1) cam="iphone"; shift ;;
+          0) cam="mac"; shift ;;
+          *) cam="mac" ;;
+        esac
+        args+=("$cam") ;;
+      *)  cam="$1"; args+=("$1") ;;
     esac
+    shift
   done
 
   if [ -n "$(app_pids)" ]; then
@@ -78,7 +89,7 @@ on() {
   fi
 
   cd "$DIR" || exit 1
-  nohup "$PY" -u "$APP" "$@" >"$LOG" 2>&1 &
+  nohup "$PY" -u "$APP" ${args[@]+"${args[@]}"} >"$LOG" 2>&1 &
   local pid=$!
 
   echo "Menyalakan Retrolens..."
@@ -95,7 +106,9 @@ on() {
     sleep 0.5
   done
 
-  echo "Retrolens ON (kamera: ${cam:-bawaan}${virtual:+, + kamera virtual}). Matikan dengan: ./retrolens.sh off"
+  local used
+  used="$(sed -n 's/^Kamera dipakai: //p' "$LOG" | tail -n 1)"
+  echo "Retrolens ON (kamera: ${used:-${cam:-mac}}${virtual:+, + kamera virtual}). Matikan dengan: ./retrolens.sh off"
   if [ -n "$virtual" ]; then
     sleep 2
     grep -E "Kamera virtual|pyvirtualcam" "$LOG" | tail -n 3
@@ -139,8 +152,8 @@ case "${1:-}" in
   status)     status ;;
   kamera)     setup; "$PY" "$DIR/cek_kamera.py" "${@:2}" ;;
   *)
-    echo "Pakai: ./retrolens.sh on [kamera] [--virtual] | off | status | kamera"
-    echo "  kamera: 0 = bawaan, 1/2/... = kamera lain (iPhone), atau URL stream HP"
+    echo "Pakai: ./retrolens.sh on [cam | cam 1 | nomor | URL] [--virtual] | off | status | kamera"
+    echo "  cam = kamera Mac, cam 1 = kamera iPhone, 0/1/2... = nomor kamera, atau URL stream HP"
     exit 1
     ;;
 esac
