@@ -104,7 +104,7 @@ Di atas layar ada tombol mode: **FILTER**, **POKE**, **JARI**, **GITAR**, **KEKU
 | GITAR | 6 senar di layar. Tangan **kiri** memilih chord dari jumlah jari tegak (kepal = Em, 1 = C, 2 = G, 3 = Am, 4 = F, 5 = D). Tangan **kanan** menggenjreng: gerakkan telunjuk naik/turun melewati senar |
 | KEKUATAN | Kendalikan partikel energi seperti punya kekuatan super. Satu tangan **menunjuk**: kubus kawat 3D ikut ujung telunjuk. Tangan lain: **kepal** = partikel memadat jadi bola, **buka lebar dengan cepat** = MELEDAK dan kekuatan berganti warna & bentuk (MATAHARI, PETIR, GALAKSI, KRISTAL, PLASMA, CINTA, API). Kepal sampai lingkaran penuh lalu **hentakkan tangan** = bola energi dilempar dan meledak, lalu partikel kembali ke kubus |
 
-Pengaturan gitar (chord, posisi senar, volume) ada di bagian atas `gitar.py`. Pengaturan mode KEKUATAN (jumlah partikel, ukuran kubus, kepekaan ledakan & lemparan) ada di bagian atas `kekuatan.py`.
+Pengaturan gitar (chord, posisi senar, volume) ada di bagian atas `gitar.py`. Pengaturan mode KEKUATAN (jumlah partikel, ukuran kubus, kepekaan ledakan & lemparan, seberapa gelap latar kamera, panjang ekor cahaya, guncangan layar) ada di bagian atas `kekuatan.py`.
 
 ### Permainan (tombol GAME)
 | Permainan | Cara main |
