@@ -17,6 +17,7 @@ import games
 import gitar
 import jari
 import kekuatan
+import ketapel
 import poke
 
 # =====================================================================
@@ -108,6 +109,10 @@ SUARA = {
     "kaleng":   "Tink",
     "benar":    "Glass",
     "salah":    "Basso",
+    "tarik":    "Tink",
+    "rusak":    "Bottle",
+    "robot":    "Funk",
+    "bintang":  "Ping",
 }
 
 # Performa: deteksi tangan/wajah di gambar yang diperkecil (tampilan tetap tajam).
@@ -125,7 +130,8 @@ FILTERS = ["MONO", "DUAL-TONE", "PIXELATE", "INVERT", "SEPIA", "BLUR", "THERMAL"
 FILTER_WAJAH = ["OFF", "KACAMATA", "LASER", "KUMIS"]
 
 MODES = ["FILTER", "POKE", "JARI", "GITAR", "KEKUATAN", "GAME"]
-GAMES = list(games.GAME_CLASSES)  # POTONG, RITME, SUIT, GAMBAR, MAKAN, PISTOL, HITUNG
+games.GAME_CLASSES["KETAPEL"] = ketapel.Ketapel
+GAMES = list(games.GAME_CLASSES)  # POTONG, RITME, SUIT, GAMBAR, MAKAN, PISTOL, HITUNG, KETAPEL
 
 HELP_LENSA = [
     "Lensa: 2 tangan = kotak | telunjuk bertemu + jempol merenggang = segitiga | 1 tangan bentuk C = bulat | m = 2 lensa",
@@ -1294,7 +1300,8 @@ def main():
              "GAMBAR": "GAMBAR: telunjuk tegak untuk menggambar",
              "MAKAN": "MAKAN: buka mulut untuk menangkap makanan!",
              "PISTOL": "PISTOL JARI: bidik, lalu hentakkan tangan ke atas",
-             "HITUNG": "HITUNG CEPAT: jawab dengan jumlah jari"}[mode], 2.5)
+             "HITUNG": "HITUNG CEPAT: jawab dengan jumlah jari",
+             "KETAPEL": "KETAPEL: cubit peluru, tarik ke belakang, lepas!"}[mode], 2.5)
 
     def handle_click(name, now):
         sound.play("filter")

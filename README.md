@@ -116,8 +116,9 @@ Pengaturan gitar (chord, posisi senar, volume) ada di bagian atas `gitar.py`. Pe
 | **MAKAN** | Makanan jatuh dari atas, **buka mulut lebar-lebar** saat makanan sampai di mulutmu. Bintang emas = +3. Jangan makan CABAI atau TULANG (3 nyawa). Butuh `face_landmarker.task` (diunduh otomatis oleh `./retrolens.sh on`) |
 | **PISTOL** | Bentuk pistol (telunjuk lurus, jari lain ditekuk), bidik botol di pagar, lalu **hentakkan tangan ke atas** = DOR! Botol +1, botol emas +5, kaleng yang dilempar ke udara +2 (tembak lagi sebelum jatuh = makin besar). 60 detik |
 | **HITUNG** | Soal hitungan muncul, jawab dengan **jumlah jari** (dua tangan = 0-10, kepal = 0). Tahan sampai lingkaran penuh. Mulai dari tambah, lalu kurang, lalu tiga angka. Waktu per soal makin pendek. 3 nyawa |
+| **KETAPEL** | Robohkan benteng robot. **Cubit** (jempol + telunjuk) peluru di ketapel, **tarik** ke samping/belakang (garis bidikan muncul), lalu **lepas cubitan** = tembak. Balok kardus, kaca, dan besi roboh dengan fisika sungguhan. Peluru BATU, BESI (berat), dan BOM (**cubit lagi saat terbang** = meledak). 6 level; semua robot hancur = menang, sisa peluru = bonus & bintang. Pengaturan (kekuatan tarikan, gravitasi, garis bidikan) di bagian atas `ketapel.py` |
 
-Tombol di dalam permainan (MAIN LAGI, pilih lagu, palet) bisa diklik mouse atau dicubit di udara. Skor tertinggi tersimpan di `skor.json`.
+Tombol di dalam permainan (MAIN LAGI, pilih lagu, palet, ULANG/LANJUT level) bisa diklik mouse atau dicubit di udara. Skor tertinggi tersimpan di `skor.json`.
 
 ### Lensa
 - **Lensa Kotak:** Gunakan ujung telunjuk dan jempol dari **kedua** tangan Anda (total 4 jari). Portal persegi empat terbentuk di antara keempat jari, dan efek filter muncul di dalamnya.
