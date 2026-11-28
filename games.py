@@ -125,6 +125,85 @@ def draw_game_over(img, title, score, best, new_best, s, extra=None):
                 (80, 230, 80) if new_best else (220, 220, 220), 2)
 
 
+def draw_icon(img, name, c, r):
+    """Ikon kecil tiap permainan untuk menu GAME (digambar, tanpa file gambar). c = tengah, r = setengah ukuran."""
+    x, y = int(c[0]), int(c[1])
+    r = max(6, int(r))
+    t = max(1, r // 8)
+    A = cv2.LINE_AA
+    P = lambda dx, dy: (int(x + dx * r), int(y + dy * r))
+    if name == "POTONG":  # irisan semangka
+        cv2.ellipse(img, P(0, -0.3), (r, r), 0, 0, 180, (40, 150, 50), -1, A)
+        cv2.ellipse(img, P(0, -0.3), (int(r * 0.82), int(r * 0.82)), 0, 0, 180, (70, 60, 235), -1, A)
+        for dx in (-0.4, 0, 0.4):
+            cv2.circle(img, P(dx, 0.05), max(1, r // 9), (30, 30, 30), -1, A)
+    elif name == "RITME":  # not musik
+        cv2.circle(img, P(-0.35, 0.55), int(r * 0.3), (255, 220, 120), -1, A)
+        cv2.circle(img, P(0.45, 0.4), int(r * 0.3), (255, 220, 120), -1, A)
+        cv2.line(img, P(-0.08, 0.55), P(-0.08, -0.8), (255, 220, 120), t + 1, A)
+        cv2.line(img, P(0.72, 0.4), P(0.72, -0.95), (255, 220, 120), t + 1, A)
+        cv2.line(img, P(-0.08, -0.8), P(0.72, -0.95), (255, 220, 120), t * 3, A)
+    elif name == "SUIT":  # gunting
+        cv2.circle(img, P(-0.45, 0.55), int(r * 0.3), (60, 200, 255), t + 1, A)
+        cv2.circle(img, P(0.45, 0.55), int(r * 0.3), (60, 200, 255), t + 1, A)
+        cv2.line(img, P(-0.3, 0.3), P(0.55, -0.9), (220, 220, 220), t + 1, A)
+        cv2.line(img, P(0.3, 0.3), P(-0.55, -0.9), (220, 220, 220), t + 1, A)
+    elif name == "GAMBAR":  # pensil & coretan
+        cv2.line(img, P(-0.9, 0.7), P(-0.2, 0.3), (80, 230, 80), t + 1, A)
+        cv2.line(img, P(-0.2, 0.3), P(0.4, 0.75), (80, 230, 80), t + 1, A)
+        cv2.line(img, P(-0.1, 0.1), P(0.7, -0.75), (0, 200, 255), t * 4, A)
+        cv2.line(img, P(-0.1, 0.1), P(-0.25, 0.3), (60, 90, 140), t * 3, A)
+    elif name == "MAKAN":  # apel
+        cv2.circle(img, P(0, 0.15), int(r * 0.75), (50, 50, 220), -1, A)
+        cv2.line(img, P(0, -0.55), P(0.1, -0.9), (40, 80, 120), t + 1, A)
+        cv2.ellipse(img, P(0.35, -0.75), (int(r * 0.3), int(r * 0.14)), -20, 0, 360, (60, 180, 60), -1, A)
+    elif name == "PISTOL":  # bidikan
+        cv2.circle(img, P(0, 0), int(r * 0.75), (60, 60, 255), t + 1, A)
+        cv2.circle(img, P(0, 0), int(r * 0.15), (60, 60, 255), -1, A)
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            cv2.line(img, P(dx * 0.4, dy * 0.4), P(dx, dy), (60, 60, 255), t + 1, A)
+    elif name == "HITUNG":  # 1+2
+        sc = r / 22
+        tw = cv2.getTextSize("1+2", FONT, sc, max(1, t))[0][0]
+        cv2.putText(img, "1+2", (x - tw // 2, y + int(r * 0.35)), FONT, sc, (0, 255, 255), max(1, t + 1), A)
+    elif name == "KETAPEL":  # ketapel & peluru
+        cv2.line(img, P(0, 1), P(0, 0.1), (40, 90, 150), t * 3, A)
+        cv2.line(img, P(0, 0.1), P(-0.45, -0.6), (40, 90, 150), t * 3, A)
+        cv2.line(img, P(0, 0.1), P(0.45, -0.6), (40, 90, 150), t * 3, A)
+        cv2.line(img, P(-0.45, -0.6), P(-0.75, -0.2), (40, 40, 160), t + 1, A)
+        cv2.line(img, P(0.45, -0.6), P(-0.75, -0.2), (40, 40, 160), t + 1, A)
+        cv2.circle(img, P(-0.75, -0.2), int(r * 0.22), (150, 150, 150), -1, A)
+    elif name == "MENARA":  # tumpukan balok
+        for i, (w_, col) in enumerate(((1.5, (200, 120, 40)), (1.0, (40, 200, 245)), (1.2, (60, 60, 220)))):
+            y0 = 0.95 - i * 0.6
+            cv2.rectangle(img, P(-w_ / 2, y0 - 0.5), P(w_ / 2, y0), col, -1)
+            cv2.rectangle(img, P(-w_ / 2, y0 - 0.5), P(w_ / 2, y0), (30, 30, 30), 1)
+    elif name == "HOCKEY":  # pemukul & keping
+        cv2.circle(img, P(-0.3, -0.2), int(r * 0.55), (60, 60, 230), -1, A)
+        cv2.circle(img, P(-0.3, -0.2), int(r * 0.25), (120, 120, 255), -1, A)
+        cv2.circle(img, P(0.5, 0.55), int(r * 0.32), (30, 30, 30), -1, A)
+        cv2.circle(img, P(0.5, 0.55), int(r * 0.32), (200, 200, 200), 1, A)
+    elif name == "TINJU":  # sarung tinju
+        cv2.ellipse(img, P(0.05, -0.15), (int(r * 0.7), int(r * 0.6)), 0, 0, 360, (40, 40, 210), -1, A)
+        cv2.ellipse(img, P(-0.55, 0.05), (int(r * 0.25), int(r * 0.35)), 0, 0, 360, (40, 40, 210), -1, A)
+        cv2.rectangle(img, P(-0.4, 0.4), P(0.5, 0.95), (235, 235, 235), -1)
+        cv2.ellipse(img, P(0.2, -0.35), (int(r * 0.25), int(r * 0.12)), -20, 0, 360, (120, 120, 255), -1, A)
+    elif name == "PIANO":  # tuts
+        for i in range(4):
+            cv2.rectangle(img, P(-1 + i * 0.5, -0.7), P(-0.55 + i * 0.5, 0.8), (245, 245, 245), -1)
+        for i in range(3):
+            cv2.rectangle(img, P(-0.65 + i * 0.5, -0.7), P(-0.4 + i * 0.5, 0.15), (25, 25, 25), -1)
+    elif name == "EKSPRESI":  # wajah kaget
+        cv2.circle(img, P(0, 0), int(r * 0.9), (40, 200, 250), -1, A)
+        cv2.circle(img, P(-0.32, -0.25), int(r * 0.13), (30, 30, 30), -1, A)
+        cv2.circle(img, P(0.32, -0.25), int(r * 0.13), (30, 30, 30), -1, A)
+        cv2.ellipse(img, P(0, 0.38), (int(r * 0.22), int(r * 0.28)), 0, 0, 360, (30, 30, 30), -1, A)
+    else:
+        sc = r / 18
+        tw = cv2.getTextSize(name[:1], FONT, sc, 2)[0][0]
+        cv2.putText(img, name[:1], (x - tw // 2, y + int(r * 0.4)), FONT, sc, (255, 255, 255), 2, A)
+
+
 class Scores:
     """Skor tertinggi, disimpan di skor.json."""
 

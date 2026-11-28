@@ -813,16 +813,25 @@ def mode_buttons(w):
 
 
 def game_menu_buttons(w):
-    """Tombol pilihan permainan, muncul di bawah bilah mode saat GAME diklik."""
+    """Kotak pilihan permainan (ikon + nama) dalam grid 2 baris, muncul di bawah bilah mode saat GAME diklik."""
     s = ui_scale(w)
-    bw, bh, gap = int(120 * s), int(38 * s), int(8 * s)
-    top = mode_buttons(w)[0][4] + int(6 * s)
-    x = (w - (bw * len(GAMES) + gap * (len(GAMES) - 1))) // 2
-    return [(g, x + i * (bw + gap), top, x + i * (bw + gap) + bw, top + bh) for i, g in enumerate(GAMES)]
+    n = len(GAMES)
+    cols = n if n <= 6 else (n + 1) // 2
+    bw, bh, gap = int(128 * s), int(80 * s), int(8 * s)
+    bw = min(bw, (w - 20 - gap * (cols - 1)) // cols)
+    top = mode_buttons(w)[0][4] + int(10 * s)
+    x = (w - (bw * cols + gap * (cols - 1))) // 2
+    out = []
+    for i, g in enumerate(GAMES):
+        r, c = divmod(i, cols)
+        x0 = x + c * (bw + gap) + (bw + gap) // 2 * (r == 1 and n % cols != 0 and n > cols)  # baris 2 di tengah
+        y0 = top + r * (bh + gap)
+        out.append((g, x0, y0, x0 + bw, y0 + bh))
+    return out
 
 
 def ui_bottom(w, menu_open):
-    return (game_menu_buttons(w) if menu_open else mode_buttons(w))[0][4]
+    return max(b[4] for b in (game_menu_buttons(w) if menu_open else mode_buttons(w)))
 
 
 def ui_targets(w, h, menu_open, game=None):
@@ -844,8 +853,14 @@ def target_at(targets, pt, margin=0):
 
 def draw_mode_bar(img, mode, hover=None, cursors=(), menu_open=False):
     s = ui_scale(img.shape[1])
-    buttons = mode_buttons(img.shape[1]) + (game_menu_buttons(img.shape[1]) if menu_open else [])
-    for name, x0, y0, x1, y1 in buttons:
+    tiles = game_menu_buttons(img.shape[1]) if menu_open else []
+    if tiles:  # panel gelap di belakang grid permainan
+        pad = int(8 * s)
+        x0p, y0p = min(t[1] for t in tiles) - pad, min(t[2] for t in tiles) - pad
+        x1p, y1p = max(t[3] for t in tiles) + pad, max(t[4] for t in tiles) + pad
+        roi = img[max(0, y0p):y1p, max(0, x0p):x1p]
+        cv2.addWeighted(roi, 0.35, np.zeros_like(roi), 0.65, 0, dst=roi)
+    for name, x0, y0, x1, y1 in mode_buttons(img.shape[1]) + tiles:
         active = name == mode or (name == "GAME" and mode in GAMES) or (name == "GAME" and menu_open)
         hovered = name == hover
         roi = img[y0:y1, x0:x1]
@@ -856,7 +871,12 @@ def draw_mode_bar(img, mode, hover=None, cursors=(), menu_open=False):
         while text_w(name, sc, 2) > x1 - x0 - int(10 * s) and sc > 0.3 * s:  # nama panjang: perkecil huruf
             sc -= 0.05 * s
         tw = text_w(name, sc, 2)
-        cv2.putText(img, name, ((x0 + x1 - tw) // 2, (y0 + y1) // 2 + int(7 * s)), cv2.FONT_HERSHEY_SIMPLEX,
+        if name in GAMES and menu_open:  # kotak permainan: ikon di atas, nama di bawah
+            games.draw_icon(img, name, ((x0 + x1) / 2, y0 + (y1 - y0) * 0.4), (y1 - y0) * 0.26)
+            ty = y1 - int(9 * s)
+        else:
+            ty = (y0 + y1) // 2 + int(7 * s)
+        cv2.putText(img, name, ((x0 + x1 - tw) // 2, ty), cv2.FONT_HERSHEY_SIMPLEX,
                     sc, (20, 20, 20) if active else (235, 235, 235), 2, cv2.LINE_AA)
     for (cx, cy), pinching in cursors:  # kursor jari di dekat bilah mode
         cv2.circle(img, (int(cx), int(cy)), int(12 * s), (0, 255, 0) if pinching else (255, 255, 255), 2, cv2.LINE_AA)
