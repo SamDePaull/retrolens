@@ -20,6 +20,7 @@ import jari
 import kekuatan
 import ketapel
 import menara
+import piano
 import poke
 import tinju
 
@@ -141,7 +142,8 @@ games.GAME_CLASSES["KETAPEL"] = ketapel.Ketapel
 games.GAME_CLASSES["MENARA"] = menara.Menara
 games.GAME_CLASSES["HOCKEY"] = hockey.Hockey
 games.GAME_CLASSES["TINJU"] = tinju.Tinju
-GAMES = list(games.GAME_CLASSES)  # POTONG, RITME, SUIT, GAMBAR, MAKAN, PISTOL, HITUNG, KETAPEL, MENARA, HOCKEY, TINJU
+games.GAME_CLASSES["PIANO"] = piano.Piano
+GAMES = list(games.GAME_CLASSES)  # POTONG, RITME, SUIT, GAMBAR, MAKAN, PISTOL, HITUNG, KETAPEL, MENARA, HOCKEY, TINJU, PIANO
 
 HELP_LENSA = [
     "Lensa: 2 tangan = kotak | telunjuk bertemu + jempol merenggang = segitiga | 1 tangan bentuk C = bulat | m = 2 lensa",
@@ -1298,6 +1300,8 @@ def main():
             cls = games.GAME_CLASSES[name]
             if name == "RITME":
                 game_objs[name] = cls(sound.play, scores, get_synth, lambda: sound.on)
+            elif name == "PIANO":
+                game_objs[name] = cls(sound.play, scores, lambda: sound.on)
             else:
                 game_objs[name] = cls(sound.play, scores)
         return game_objs[name]
@@ -1334,7 +1338,8 @@ def main():
              "KETAPEL": "KETAPEL: cubit peluru, tarik ke belakang, lepas!",
              "MENARA": "MENARA: cubit balok, bawa, putar, lepas!",
              "HOCKEY": "AIR HOCKEY: pilih lawan, telapak tangan = pemukul",
-             "TINJU": "TINJU: pukul robot, geser kepala untuk menghindar!"}[mode], 2.5)
+             "TINJU": "TINJU: pukul robot, geser kepala untuk menghindar!",
+             "PIANO": "PIANO UDARA: turunkan ujung jari ke tuts"}[mode], 2.5)
 
     def handle_click(name, now):
         sound.play("filter")
