@@ -10,6 +10,8 @@ import cv2
 import numpy as np
 
 from games import Game, dim, dist, text, text_center, ui_scale
+from render3d import CAHAYA, Camera, fill_tex as _fill_tex, grain as _grain, rot_n as _rot_n, xform as _xform
+from render3d import Mesh as _Mesh
 
 try:
     import pymunk
@@ -30,7 +32,6 @@ GRAV = 900
 ALAS_X, ALAS_Y, ALAS_W, ALAS_D = 640.0, 560.0, 360.0, 240.0  # alas kayu: tengah, permukaan atas, lebar, dalam
 DZ = 70                  # tebal balok ke dalam layar
 CM = 10                  # satuan dunia per cm
-CAHAYA = np.array([-0.45, -1.0, -0.55]) / np.linalg.norm([-0.45, -1.0, -0.55])  # arah ke sumber cahaya
 
 WARNA = [(60, 60, 220), (200, 120, 40), (40, 200, 245), (80, 170, 60), (40, 140, 250), (160, 80, 150),
          (130, 185, 225)]  # merah, biru, kuning, hijau, oranye, ungu, kayu polos (BGR)
@@ -52,129 +53,18 @@ BENTUK = {
 }
 
 
-def _grain(seed, natural, h=64, w=128):
-    """Tekstur serat kayu (pengali terang 0.7-1.1), serat memanjang searah lebar."""
-    rng = np.random.default_rng(seed)
-    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
-    warp = sum(rng.uniform(3, 8) * np.sin(x / w * rng.uniform(2, 5) + rng.uniform(0, 6)) for _ in range(3))
-    rings = np.sin((y + warp) * 2 * math.pi / (h * rng.uniform(0.5, 0.8)))  # 1-2 lingkar tahun per sisi
-    fib = cv2.GaussianBlur(rng.normal(0, 1, (h, w)).astype(np.float32), (0, 0), sigmaX=9, sigmaY=0.7)
-    fib /= max(1e-3, float(fib.std()))  # serat halus memanjang
-    amp = 0.07 if natural else 0.035
-    return np.clip(0.97 + amp * (0.7 * rings + 0.6 * fib), 0.75, 1.1)
-
-
-class Mesh:
-    """Sisi-sisi 3D sebuah balok (koordinat lokal, y ke bawah, z ke dalam layar)."""
-
-    def __init__(self, parts):
-        V, faces = [], []  # faces: (indeks awal, jumlah titik, normal, bertekstur?)
-
-        def add(pts, n, tex):
-            faces.append((len(V), len(pts), np.array(n, np.float32), tex))
-            V.extend(pts)
-
-        for p in parts:
-            if p[0] == "poly":
-                pts = np.array(p[1], np.float32)
-                c = pts.mean(0)
-                k = len(pts)
-                add([(x, y, -DZ / 2) for x, y in pts], (0, 0, -1), k == 4)
-                add([(x, y, DZ / 2) for x, y in pts], (0, 0, 1), k == 4)
-                for i in range(k):
-                    a, b = pts[i], pts[(i + 1) % k]
-                    n = np.array([b[1] - a[1], -(b[0] - a[0])])
-                    n /= np.linalg.norm(n)
-                    if np.dot(n, (a + b) / 2 - c) < 0:
-                        n = -n
-                    add([(a[0], a[1], -DZ / 2), (b[0], b[1], -DZ / 2), (b[0], b[1], DZ / 2), (a[0], a[1], DZ / 2)],
-                        (n[0], n[1], 0), True)
-            else:
-                _, cx, cy, r, hh = p
-                m = 16
-                ang = [2 * math.pi * i / m for i in range(m)]
-                top = [(cx + r * math.cos(a), cy - hh / 2, r * math.sin(a)) for a in ang]
-                bot = [(cx + r * math.cos(a), cy + hh / 2, r * math.sin(a)) for a in ang]
-                add(top, (0, -1, 0), False)
-                add(bot, (0, 1, 0), False)
-                for i in range(m):
-                    j = (i + 1) % m
-                    am = (ang[i] + ang[j]) / 2 if j else (ang[i] + 2 * math.pi) / 2
-                    add([top[i], top[j], bot[j], bot[i]], (math.cos(am), 0, math.sin(am)), False)
-        self.V = np.array(V, np.float32)
-        self.faces = faces
-
-
 MESH = {}
+
+
+def Mesh(parts):
+    return _Mesh(parts, DZ)
+
 
 
 def mesh(kind):
     if kind not in MESH:
         MESH[kind] = Mesh(BENTUK[kind])
     return MESH[kind]
-
-
-class Camera:
-    def set(self, w, h, target, yaw, pitch, distance):
-        t = np.array(target, np.float64)
-        self.E = t + distance * np.array([math.sin(yaw) * math.cos(pitch), -math.sin(pitch),
-                                          -math.cos(yaw) * math.cos(pitch)])
-        F = t - self.E
-        self.F = F / np.linalg.norm(F)
-        R = np.cross(self.F, [0, -1, 0])
-        self.R = R / np.linalg.norm(R)
-        self.U = np.cross(self.R, self.F)
-        self.f = distance * min(w / 1280, h / 720) * 1.2
-        self.c = (w / 2, h * 0.55)
-
-    def project(self, P):
-        d = P - self.E
-        z = np.maximum(d @ self.F, 1.0)
-        return np.stack([self.c[0] + self.f * (d @ self.R) / z, self.c[1] - self.f * (d @ self.U) / z], -1), z
-
-    def unproject(self, sx, sy):
-        """Titik layar -> titik di bidang z = 0 (bidang tempat balok bergerak)."""
-        D = self.R * (sx - self.c[0]) / self.f - self.U * (sy - self.c[1]) / self.f + self.F
-        t = -self.E[2] / D[2]
-        P = self.E + t * D
-        return float(P[0]), float(P[1])
-
-
-def _xform(V, angle, pos, spin=0.0, scale=1.0):
-    """Balok lokal -> dunia: putar sekitar sumbu y (pamer), skala, putar sekitar z (sudut fisika), geser."""
-    if spin:
-        c, s = math.cos(spin), math.sin(spin)
-        V = np.stack([V[:, 0] * c + V[:, 2] * s, V[:, 1], -V[:, 0] * s + V[:, 2] * c], 1)
-    c, s = math.cos(angle), math.sin(angle)
-    x, y = V[:, 0] * scale, V[:, 1] * scale
-    return np.stack([x * c - y * s + pos[0], x * s + y * c + pos[1], V[:, 2] * scale], 1)
-
-
-def _rot_n(n, angle, spin=0.0):
-    x, y, z = n
-    if spin:
-        c, s = math.cos(spin), math.sin(spin)
-        x, z = x * c + z * s, -x * s + z * c
-    c, s = math.cos(angle), math.sin(angle)
-    return np.array([x * c - y * s, x * s + y * c, z])
-
-
-def _fill_tex(img, quad, tex, shade):
-    """Isi segi empat (layar) dengan tekstur yang dipetakan perspektif, dikalikan terang."""
-    hh, ww = img.shape[:2]
-    x0, y0 = np.floor(quad.min(0)).astype(int)
-    x1, y1 = np.ceil(quad.max(0)).astype(int) + 1
-    x0, y0, x1, y1 = max(0, x0), max(0, y0), min(ww, x1), min(hh, y1)
-    if x1 - x0 < 2 or y1 - y0 < 2:
-        return
-    th, tw = tex.shape[:2]
-    dst = (quad - (x0, y0)).astype(np.float32)
-    H = cv2.getPerspectiveTransform(np.float32([[0, 0], [tw, 0], [tw, th], [0, th]]), dst)
-    warped = cv2.warpPerspective(tex, H, (x1 - x0, y1 - y0), flags=cv2.INTER_LINEAR)
-    mask = np.zeros((y1 - y0, x1 - x0), np.uint8)
-    cv2.fillPoly(mask, [np.round(dst).astype(np.int32)], 255)
-    roi = img[y0:y1, x0:x1]
-    np.copyto(roi, cv2.convertScaleAbs(warped, alpha=shade), where=mask[:, :, None] > 0)
 
 
 class Menara(Game):
