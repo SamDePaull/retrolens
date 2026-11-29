@@ -33,6 +33,17 @@ ALAS_X, ALAS_Y, ALAS_W, ALAS_D = 640.0, 560.0, 360.0, 240.0  # alas kayu: tengah
 DZ = 70                  # tebal balok ke dalam layar
 CM = 10                  # satuan dunia per cm
 
+# Mode TANTANGAN: (target tinggi cm, jumlah balok). Bentuk balok tiap tantangan selalu sama (acak dengan seed)
+TANTANGAN = [(20, 6), (30, 8), (40, 10), (35, 7), (50, 12)]
+# Balok spesial: warna, gesekan, mantul?
+SPESIAL = {
+    "ES":    dict(col=(240, 220, 185), fric=0.08, info="licin!"),
+    "KARET": dict(col=(175, 60, 215), fric=0.9, info="memantul!"),
+    "LEM":   dict(col=(90, 205, 95), fric=0.9, info="menempel!"),
+    "EMAS":  dict(col=(40, 195, 250), fric=0.9, info="+5 cm bonus kalau tetap di menara"),
+}
+SPESIAL_MULAI = 8        # cm: di atas tinggi ini balok spesial mulai muncul (25%)
+
 WARNA = [(60, 60, 220), (200, 120, 40), (40, 200, 245), (80, 170, 60), (40, 140, 250), (160, 80, 150),
          (130, 185, 225)]  # merah, biru, kuning, hijau, oranye, ungu, kayu polos (BGR)
 
@@ -82,8 +93,21 @@ class Menara(Game):
 
     def enter(self, now):
         self.reset(now)
+        self.state = "pilih"
 
-    def reset(self, now):
+    def unlocked(self, i):
+        return i == 0 or self.scores.best(f"menara_t{i}") > 0
+
+    def reset(self, now, challenge=None):
+        self.challenge = challenge   # None = BEBAS, atau indeks TANTANGAN
+        self.rng = random.Random(1000 + challenge) if challenge is not None else random.Random()
+        self.blocks_left = TANTANGAN[challenge][1] if challenge is not None else None
+        self.bonus, self.stars = 0, 0
+        self.fireworks, self.confetti = [], []
+        self.orbit_t, self.celebrated = -9.0, set()
+        self.glue = []               # sambungan lem: (badan a, badan b, titik)
+        self.pending_glue = []
+        self.end_t = None
         self.state, self.t0 = "siap", now
         self.lives, self.height, self.best, self.new_best = NYAWA, 0.0, 0.0, False
         self.blocks, self.particles, self.popups, self.wind_fx = [], [], [], []
@@ -106,6 +130,8 @@ class Menara(Game):
         top = pymunk.Poly(sp.static_body, _box(ALAS_W, 36, ALAS_X, ALAS_Y + 18))
         top.friction = 1.0
         sp.add(top)
+        self.shape_blk = {}
+        sp.on_collision(pre_solve=self._pre_solve, post_solve=self._post_solve)
         self.space = sp
         self.next_kind = self._pick_kind()
 
@@ -130,12 +156,20 @@ class Menara(Game):
         if h > 25:
             pool += [("SEGITIGA", 1), ("TIANG", 1)]
         kinds, weights = zip(*pool)
-        return random.choices(kinds, weights)[0]
+        return self.rng.choices(kinds, weights)[0]
 
     def _new_spawn(self, now):
+        if self.blocks_left is not None:
+            if self.blocks_left <= 0:
+                return
+            self.blocks_left -= 1
         last = self.blocks[-1]["color"] if self.blocks else None
-        color = random.choice([c for c in WARNA if c != last])
-        self.spawn = dict(kind=self.next_kind, color=color, t=now, variant=random.randint(0, 2))
+        color = self.rng.choice([c for c in WARNA if c != last])
+        special = None
+        if self.height > SPESIAL_MULAI and self.rng.random() < 0.25:
+            special = self.rng.choice(list(SPESIAL))
+            color = SPESIAL[special]["col"]
+        self.spawn = dict(kind=self.next_kind, color=color, t=now, variant=self.rng.randint(0, 2), special=special)
         self.next_kind = self._pick_kind()
 
     def _spawn_pos(self, now):
@@ -177,6 +211,8 @@ class Menara(Game):
                 _, cx, cy, r, hh = p
                 sh = pymunk.Poly(body, _box(2 * r, hh, cx, cy))
             sh.density, sh.friction, sh.elasticity = 0.002, 0.9, 0.05
+            if sp.get("special"):
+                sh.friction = SPESIAL[sp["special"]]["fric"]
             shapes.append(sh)
         ctrl = pymunk.Body(body_type=pymunk.Body.KINEMATIC)
         ctrl.position = body.position
@@ -187,8 +223,11 @@ class Menara(Game):
         joint.max_bias = 1500
         self.space.add(joint)
         b = dict(kind=sp["kind"], color=sp["color"], variant=sp["variant"], body=body, shapes=shapes,
-                 rest=False, slow_t=None, top=ALAS_Y, released=None)
+                 rest=False, slow_t=None, top=ALAS_Y, released=None, special=sp.get("special"), glued=0,
+                 gold_done=False)
         self.blocks.append(b)
+        for sh in shapes:
+            self.shape_blk[sh] = b
         self.held = dict(block=b, ctrl=ctrl, joint=joint, seen=now, pt=None, angle=0.0)
         self.spawn = None
         self._play("pilih", now)
@@ -249,9 +288,13 @@ class Menara(Game):
         top = self._top_y()
         self.cam_y += (min(ALAS_Y - 140, top + 110) - self.cam_y) * min(1.0, dt * 2)
         self.cam_d += (1000 + 0.5 * max(0.0, ALAS_Y - top - 250) - self.cam_d) * min(1.0, dt * 2)
-        self.cam.set(w, h, (ALAS_X, self.cam_y, 0), 0.34 + 0.06 * math.sin(now * 0.3), 0.26, self.cam_d)
+        k = (now - self.orbit_t) / 2.4
+        orbit = 0.75 * math.sin(math.pi * k) if 0 <= k < 1 and self.held is None else 0.0
+        self.cam.set(w, h, (ALAS_X, self.cam_y, 0), 0.34 + 0.06 * math.sin(now * 0.3) + orbit, 0.26, self.cam_d)
 
         info = self._hands(hands, labels)
+        if self.state == "pilih":
+            return
         if self.state == "siap" and now - self.t0 > 1.5:
             self.state = "main"
         if self.state == "main":
@@ -281,16 +324,21 @@ class Menara(Game):
                         blk["body"].activate()
                         blk["body"].apply_force_at_local_point((blk["body"].mass * self.wind, 0), (0, 0))
             self.space.step(1 / 120)
+            self._apply_glue(now)
 
         # Balok jatuh, balok yang sudah diam (untuk tinggi menara)
         held_b = self.held["block"] if self.held else None
         for blk in list(self.blocks):
             body = blk["body"]
             if body.position.y > ALAS_Y + 70 or abs(body.position.x - ALAS_X) > 1400:
+                for c in list(self.space.constraints):  # lepas sambungan lem / pegangan
+                    if c.a is body or c.b is body:
+                        self.space.remove(c)
+                self.glue = [g for g in self.glue if g[0] is not body and g[1] is not body]
                 self.space.remove(body, *blk["shapes"])
                 self.blocks.remove(blk)
                 if blk is held_b:
-                    self.space.remove(self.held["joint"], self.held["ctrl"])
+                    self.space.remove(self.held["ctrl"])
                     self.held = None
                     self.spawn_t = now + 0.6
                 if self.state == "main" and now - self.last_loss > 1.5:
@@ -312,6 +360,11 @@ class Menara(Game):
                 blk["slow_t"] = blk["slow_t"] or now
                 if not blk["rest"] and now - blk["slow_t"] > 0.4:
                     blk["rest"] = True
+                    if blk["special"] == "EMAS" and not blk["gold_done"]:
+                        blk["gold_done"] = True
+                        self.bonus += 5
+                        self.popups.append(("+5 cm BONUS EMAS", ALAS_X + 160, blk["top"] - 20, now, (40, 215, 255)))
+                        self._play("combo", now, 0)
                     if now - blk["released"] < 4:  # baru saja ditaruh: debu kecil & bunyi tok
                         blk["released"] = -99.0
                         self._play("taruh", now)
@@ -323,21 +376,50 @@ class Menara(Game):
             if new_h - self.best >= 1:
                 self.popups.append((f"+{new_h - self.best:.1f} cm", ALAS_X + 160, self._top_y(), now, (80, 230, 80)))
             self.best = new_h
+            # Perayaan: tiap kelipatan 10 cm, dan saat rekor lama terlampaui (mode BEBAS)
+            rec = self.scores.best("menara") / 10
+            for mark in range(10, int(self.best) + 1, 10):
+                if mark not in self.celebrated:
+                    self.celebrated.add(mark)
+                    self._celebrate(now, f"{mark} cm!")
+            if self.challenge is None and rec > 0 and self.best > rec and "rekor" not in self.celebrated:
+                self.celebrated.add("rekor")
+                self._celebrate(now, "REKOR BARU!", big=True)
         self.height = new_h
 
-        if self.state == "main" and self.lives <= 0:
-            self.state, self.t0 = "selesai", now
-            self.spawn = None
-            if self.held is not None:
-                self._release(now)
-            self.new_best = self.scores.submit("menara", int(round(self.best * 10)))
-            self._play("menang" if self.new_best else "kalah", now, 0)
+        if self.state == "main":
+            if self.challenge is not None:
+                target = TANTANGAN[self.challenge][0]
+                if self.height >= target:  # tantangan berhasil
+                    n = TANTANGAN[self.challenge][1]
+                    used = n - self.blocks_left
+                    self.stars = 3 if used <= math.ceil(0.7 * n) else 2 if used <= math.ceil(0.9 * n) else 1
+                    self.scores.submit(f"menara_t{self.challenge + 1}", self.stars)
+                    self._end(now, "menang")
+                    self._celebrate(now, "TANTANGAN BERHASIL!", big=True)
+                elif self.blocks_left == 0 and self.spawn is None and self.held is None:
+                    calm = all(b["rest"] for b in self.blocks)
+                    self.end_t = self.end_t or now
+                    if (calm and now - self.end_t > 1.5) or now - self.end_t > 5:
+                        self._end(now, "gagal")
+            if self.lives <= 0 and self.state == "main":
+                self._end(now, "gagal" if self.challenge is not None else "selesai")
 
         for q in self.particles:
             q["x"] += q["vx"] * dt
             q["y"] += q["vy"] * dt
             q["vy"] += 120 * dt
         self.particles = [q for q in self.particles if now - q["t0"] < q["life"]]
+        for q in self.fireworks:
+            q["p"] += q["v"] * dt
+            q["v"] *= 0.97
+            q["v"][1] += 260 * dt
+        self.fireworks = [q for q in self.fireworks if now - q["t0"] < q["life"]]
+        for q in self.confetti:
+            q["y"] += q["vy"] * dt
+            q["x"] += math.sin(now * 3 + q["ph"]) * 40 * dt
+            q["a"] += q["spin"] * dt
+        self.confetti = [q for q in self.confetti if q["y"] < 1.1]
         self.popups = [p for p in self.popups if now - p[3] < 1.3]
         if abs(self.wind) > 5 and random.random() < abs(self.wind) / 70 * 0.6:
             self.wind_fx.append(dict(y=random.uniform(0.15, 0.85), x=0.0 if self.wind > 0 else 1.0, t0=now,
@@ -353,11 +435,88 @@ class Menara(Game):
 
     # ---------- tombol ----------
     def buttons(self, w, h):
-        return self.center_buttons(["MAIN LAGI"], w, h, 0.7) if self.state == "selesai" else []
+        s = ui_scale(w)
+        if self.state == "pilih":
+            bw, bh, gap = int(320 * s), int(42 * s), int(8 * s)
+            y0 = self.top + int(80 * s)
+            labels = ["MENARA:BEBAS"] + [f"MENARA:TANTANGAN {i + 1}" for i in range(len(TANTANGAN)) if self.unlocked(i)]
+            return [(lab, ((w - bw) // 2, y0 + i * (bh + gap), (w + bw) // 2, y0 + i * (bh + gap) + bh))
+                    for i, lab in enumerate(labels)]
+        if self.state in ("selesai", "menang", "gagal"):
+            extra = ["MENARA:LANJUT"] if self.state == "menang" and self.challenge + 1 < len(TANTANGAN) else []
+            return self.center_buttons(["MENARA:MAIN LAGI"] + extra + ["MENARA:MENU"], w, h, 0.72, bw=220)
+        return []
 
     def click(self, label, now):
-        if label == "MAIN LAGI":
+        name = label.split(":", 1)[-1]
+        if name == "BEBAS":
             self.reset(now)
+        elif name.startswith("TANTANGAN"):
+            self.reset(now, int(name.split()[1]) - 1)
+        elif name == "MAIN LAGI":
+            self.reset(now, self.challenge)
+        elif name == "LANJUT":
+            self.reset(now, self.challenge + 1)
+        elif name == "MENU":
+            self.enter(now)
+
+    def _end(self, now, state):
+        self.state, self.t0 = state, now
+        self.spawn = None
+        if self.held is not None:
+            self._release(now)
+        if state == "selesai":
+            self.new_best = self.scores.submit("menara", int(round((self.best + self.bonus) * 10)))
+            self._play("menang" if self.new_best else "kalah", now, 0)
+        else:
+            self._play("menang" if state == "menang" else "kalah", now, 0)
+
+    def _celebrate(self, now, msg, big=False):
+        """Kembang api 3D di atas menara, konfeti, dan kamera berputar mengelilingi menara."""
+        top = self._top_y()
+        for _ in range(4 if big else 2):
+            c = np.array([ALAS_X + random.uniform(-260, 260), top - random.uniform(80, 260), random.uniform(-80, 80)])
+            col = random.choice([(80, 80, 255), (60, 230, 255), (255, 200, 80), (120, 255, 120), (255, 120, 255)])
+            for _ in range(45):
+                d = np.random.normal(size=3)
+                d /= np.linalg.norm(d)
+                self.fireworks.append(dict(p=c.copy(), v=d * random.uniform(150, 330), t0=now + random.uniform(0, 0.4),
+                                           life=random.uniform(0.9, 1.5), col=col))
+        for _ in range(90 if big else 50):
+            self.confetti.append(dict(x=random.random(), y=random.uniform(-0.4, 0), vy=random.uniform(0.25, 0.45),
+                                      ph=random.uniform(0, 6), a=random.uniform(0, 6), spin=random.uniform(-8, 8),
+                                      col=random.choice(WARNA[:-1])))
+        self.orbit_t = now
+        self.popups.append((msg, ALAS_X, top - 60, now, (60, 230, 255)))
+        self._play("combo", now, 0)
+
+    def _pre_solve(self, arb, space, data):
+        if any(self.shape_blk.get(sh, {}).get("special") == "KARET" for sh in arb.shapes):
+            arb.restitution = 0.75
+
+    def _post_solve(self, arb, space, data):
+        a, b = arb.shapes
+        for me, other in ((a, b), (b, a)):
+            blk = self.shape_blk.get(me)
+            if blk is None or blk["special"] != "LEM" or blk["released"] is None or blk["glued"] >= 2:
+                continue
+            if self.held is not None and self.held["block"] is blk:
+                continue
+            pts = arb.contact_point_set.points
+            if pts:
+                blk["glued"] += 1
+                self.pending_glue.append((me.body, other.body, pts[0].point_a))
+
+    def _apply_glue(self, now):
+        for a, b, pt in self.pending_glue:
+            if a not in self.space.bodies or (b is not self.space.static_body and b not in self.space.bodies):
+                continue
+            pj = pymunk.PivotJoint(a, b, pt)
+            rj = pymunk.RotaryLimitJoint(a, b, b.angle - a.angle, b.angle - a.angle)
+            self.space.add(pj, rj)
+            self.glue.append((a, b, pt))
+            self._play("taruh", now)
+        self.pending_glue = []
 
     # ---------- gambar ----------
     def _faces(self, kind, color, variant, angle, pos, spin=0.0, scale=1.0, glow=False):
@@ -462,6 +621,17 @@ class Menara(Game):
                          max(1, int(2 * s)), cv2.LINE_AA)
             text(img, f"REKOR {best_all:.1f} cm", (b[0] + 8 * s, b[1] + 6 * s), 0.6 * s, (0, 215, 255), 2)
 
+        if self.challenge is not None:  # garis target tantangan
+            yt = ALAS_Y - TANTANGAN[self.challenge][0] * CM
+            P = self.cam.project(np.array([[ALAS_X - 300, yt, 70], [ALAS_X + 300, yt, 70]]))[0]
+            a, b = P[0], P[1]
+            for k in range(0, 24, 2):
+                p0, p1 = a + (b - a) * k / 24, a + (b - a) * (k + 1) / 24
+                cv2.line(img, tuple(np.round(p0).astype(int)), tuple(np.round(p1).astype(int)), (80, 230, 80),
+                         max(2, int(3 * s)), cv2.LINE_AA)
+            text(img, f"TARGET {TANTANGAN[self.challenge][0]} cm", (b[0] + 8 * s, b[1] + 6 * s), 0.6 * s,
+                 (80, 230, 80), 2)
+
         # Balok (semua sisi diurutkan dari yang terjauh)
         faces = []
         held_b = self.held["block"] if self.held else None
@@ -474,6 +644,25 @@ class Menara(Game):
             faces += self._faces(sp["kind"], sp["color"], sp["variant"], 0.0, self._spawn_pos(now),
                                  spin=0.6 * math.sin(now * 1.2), scale=0.2 + 0.8 * k * (2 - k))
         self._draw_faces(img, faces, s)
+        for blk in self.blocks:  # balok spesial: kilau emas, kilap es
+            sp_ = blk.get("special")
+            if sp_ in ("EMAS", "ES"):
+                c = self.cam.project(np.array([[blk["body"].position.x, blk["body"].position.y, -DZ / 2 - 1]]))[0][0]
+                ph = (now * (3 if sp_ == "EMAS" else 1.5) + blk["variant"]) % 2
+                if ph < 1:
+                    r = int(10 * s * math.sin(math.pi * ph))
+                    x0, y0 = int(c[0] + 14 * s), int(c[1] - 8 * s)
+                    cv2.line(img, (x0 - r, y0), (x0 + r, y0), (255, 255, 255), max(1, int(2 * s)), cv2.LINE_AA)
+                    cv2.line(img, (x0, y0 - r), (x0, y0 + r), (255, 255, 255), max(1, int(2 * s)), cv2.LINE_AA)
+        for a_, b_, pt in self.glue:  # gumpalan lem di titik tempel
+            q = self.cam.project(np.array([[pt.x, pt.y, -DZ / 2 - 2]]))[0][0]
+            cv2.circle(img, (int(q[0]), int(q[1])), max(3, int(7 * s)), (90, 205, 95), -1, cv2.LINE_AA)
+            cv2.circle(img, (int(q[0] - 2 * s), int(q[1] - 2 * s)), max(1, int(2 * s)), (200, 255, 200), -1, cv2.LINE_AA)
+        if self.spawn is not None and self.spawn.get("special"):
+            sp_ = self.spawn["special"]
+            c = self.cam.project(np.array([[*self._spawn_pos(now), 0.0]]))[0][0]
+            text_center(img, f"{sp_}: {SPESIAL[sp_]['info']}", int(c[0]), int(c[1] + 0.16 * h), 0.6 * s,
+                        SPESIAL[sp_]["col"], 2)
 
         # Garis bantu jatuh dari balok yang dipegang
         if held_b is not None:
@@ -503,6 +692,25 @@ class Menara(Game):
             y = f["y"] + 0.02 * math.sin(k * 8)
             x0, x1 = int(x * w), int((x - f["L"] if f["x"] == 0 else x + f["L"]) * w)
             cv2.line(img, (x0, int(y * h)), (x1, int(y * h)), (235, 235, 235), max(1, int(2 * s)), cv2.LINE_AA)
+        if self.fireworks:  # kembang api: cahaya ditambahkan (memudar jadi tembus, bukan abu-abu) + pendar
+            live = [q for q in self.fireworks if now >= q["t0"]]
+            if live:
+                glow = np.zeros_like(img)
+                P = self.cam.project(np.array([q["p"] for q in live]))[0]
+                for q, (px, py) in zip(live, P):
+                    k = 1 - (now - q["t0"]) / q["life"]
+                    tail = self.cam.project((q["p"] - q["v"] * 0.06)[None])[0][0]
+                    cv2.line(glow, (int(tail[0]), int(tail[1])), (int(px), int(py)),
+                             tuple(int(c * k) for c in q["col"]), max(1, int(3 * s)), cv2.LINE_AA)
+                cv2.add(img, cv2.GaussianBlur(glow, (0, 0), 4 * s), dst=img)
+                cv2.add(img, glow, dst=img)
+        for q in self.confetti:  # konfeti berkibar (lebar berubah seperti kertas berputar)
+            x, y, r = q["x"] * w, q["y"] * h, 9 * s
+            ca, sa = math.cos(q["a"]), math.sin(q["a"])
+            flip = 0.35 + 0.65 * abs(math.sin(now * 6 + q["ph"]))
+            pts = np.array([(x + dx * ca * r - dy * sa * r * 0.6, y + (dx * sa * r + dy * ca * r * 0.6) * flip)
+                            for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1))], np.int32)
+            cv2.fillPoly(img, [pts], q["col"], cv2.LINE_AA)
         for msg, x, y, t0, color in self.popups:
             P = self.cam.project(np.array([[x, y, 0.0]]))[0][0]
             text_center(img, msg, int(P[0]), int(P[1] - 50 * (now - t0) * s), 0.8 * s, color, 2)
@@ -513,6 +721,24 @@ class Menara(Game):
 
     def _hud(self, img, now, s):
         h, w = img.shape[:2]
+        if self.state == "pilih":
+            dim(img, 0.4)
+            text_center(img, "MENARA - PILIH MODE", w / 2, self.top + 50 * s, 1.2 * s, (0, 255, 255), 3)
+            bw, bh, gap = int(320 * s), int(42 * s), int(8 * s)
+            y0 = self.top + int(80 * s)
+            for i, (target, n) in enumerate(TANTANGAN):
+                yy = y0 + (i + 1) * (bh + gap)
+                x1 = (w + bw) // 2
+                if self.unlocked(i):
+                    stars = self.scores.best(f"menara_t{i + 1}")
+                    text(img, f"{target} cm / {n} balok", (x1 + 12 * s, yy + 27 * s), 0.55 * s, (220, 220, 220), 2)
+                    text(img, "*" * stars, (x1 + 190 * s, yy + 30 * s), 0.9 * s, (0, 215, 255), 2)
+                else:
+                    text_center(img, f"TANTANGAN {i + 1} - terkunci", w / 2, yy + 27 * s, 0.6 * s, (120, 120, 120), 2)
+            rec = self.scores.best("menara") / 10
+            if rec:
+                text(img, f"rekor {rec:.1f} cm", ((w + bw) // 2 + 12 * s, y0 + 27 * s), 0.55 * s, (0, 215, 255), 2)
+            return
         y = self.top + int(42 * s)
         text(img, f"TINGGI {self.height:.1f} cm", (14 * s, y), 0.9 * s, (255, 255, 255), 2)
         text(img, f"TERTINGGI {self.best:.1f} cm", (14 * s, y + 32 * s), 0.6 * s, (0, 215, 255), 2)
@@ -522,8 +748,14 @@ class Menara(Game):
             col = (60, 60, 220) if i < self.lives else (90, 90, 90)
             cv2.rectangle(img, (x0, int(yl)), (x0 + int(26 * s), int(yl + 18 * s)), col, -1)
             cv2.rectangle(img, (x0, int(yl)), (x0 + int(26 * s), int(yl + 18 * s)), (30, 30, 30), max(1, int(2 * s)))
-        if self.next_kind and self.state == "main":
+        if self.next_kind and self.state == "main" and (self.blocks_left is None or self.blocks_left > 0):
             text(img, f"BERIKUTNYA: {self.next_kind}", (w - 300 * s, y + 32 * s), 0.55 * s, (220, 220, 220), 2)
+        if self.challenge is not None:
+            t_, n_ = TANTANGAN[self.challenge]
+            text(img, f"TANTANGAN {self.challenge + 1}: {t_} cm | balok tersisa {self.blocks_left}/{n_}",
+                 (w - 470 * s, y + 60 * s), 0.55 * s, (80, 230, 80), 2)
+        if self.bonus:
+            text(img, f"BONUS EMAS +{self.bonus} cm", (14 * s, yl + 44 * s), 0.55 * s, (40, 215, 255), 2)
         if abs(self.wind) > 5:
             arrow = ">>>" if self.wind > 0 else "<<<"
             text_center(img, f"ANGIN {arrow}", w / 2, y + 30 * s, 0.7 * s, (255, 230, 180), 2)
@@ -531,10 +763,28 @@ class Menara(Game):
             text_center(img, "SUSUN MENARA SETINGGI MUNGKIN!", w / 2, h * 0.3, 1.3 * s, (0, 255, 255), 4)
             text_center(img, "cubit balok di kanan, bawa, miringkan tangan untuk memutar, lepas", w / 2,
                         h * 0.3 + 40 * s, 0.7 * s, (255, 255, 255), 2)
+        elif self.state in ("menang", "gagal"):
+            dim(img, 0.4)
+            win = self.state == "menang"
+            text_center(img, "TANTANGAN BERHASIL!" if win else "TANTANGAN GAGAL", w / 2, h * 0.3, 1.5 * s,
+                        (80, 230, 80) if win else (80, 80, 255), 4)
+            text_center(img, f"tinggi {self.best:.1f} / {TANTANGAN[self.challenge][0]} cm", w / 2, h * 0.4, 1.0 * s,
+                        (255, 255, 255), 2)
+            if win:
+                for i in range(3):
+                    on = i < self.stars and now - self.t0 > 0.3 * i
+                    cx, cy, r = w / 2 + (i - 1) * 80 * s, h * 0.53, 30 * s
+                    pts = np.array([(cx + (r if j % 2 == 0 else r * 0.45) * math.cos(-math.pi / 2 + j * math.pi / 5),
+                                     cy + (r if j % 2 == 0 else r * 0.45) * math.sin(-math.pi / 2 + j * math.pi / 5))
+                                    for j in range(10)], np.int32)
+                    if on:
+                        cv2.fillPoly(img, [pts], (0, 215, 255), cv2.LINE_AA)
+                    cv2.polylines(img, [pts], True, (20, 20, 20) if on else (200, 200, 200), 3, cv2.LINE_AA)
         elif self.state == "selesai":
             dim(img, 0.45)
             text_center(img, "MENARA SELESAI!", w / 2, h * 0.32, 1.5 * s, (0, 255, 255), 4)
-            text_center(img, f"TERTINGGI: {self.best:.1f} cm", w / 2, h * 0.45, 1.4 * s, (255, 255, 255), 3)
+            total = f"  + EMAS {self.bonus} = {self.best + self.bonus:.1f}" if self.bonus else ""
+            text_center(img, f"TERTINGGI: {self.best:.1f} cm{total}", w / 2, h * 0.45, 1.2 * s, (255, 255, 255), 3)
             best = self.scores.best("menara") / 10
             text_center(img, "REKOR BARU!" if self.new_best else f"REKOR: {best:.1f} cm", w / 2, h * 0.55, 0.9 * s,
                         (80, 230, 80) if self.new_best else (220, 220, 220), 2)
