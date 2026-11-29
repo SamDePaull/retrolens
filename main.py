@@ -13,6 +13,7 @@ import cv2
 import mediapipe as mp
 import numpy as np
 
+import ekspresi
 import games
 import gitar
 import hockey
@@ -143,7 +144,8 @@ games.GAME_CLASSES["MENARA"] = menara.Menara
 games.GAME_CLASSES["HOCKEY"] = hockey.Hockey
 games.GAME_CLASSES["TINJU"] = tinju.Tinju
 games.GAME_CLASSES["PIANO"] = piano.Piano
-GAMES = list(games.GAME_CLASSES)  # POTONG, RITME, SUIT, GAMBAR, MAKAN, PISTOL, HITUNG, KETAPEL, MENARA, HOCKEY, TINJU, PIANO
+games.GAME_CLASSES["EKSPRESI"] = ekspresi.Ekspresi
+GAMES = list(games.GAME_CLASSES)  # POTONG, RITME, SUIT, GAMBAR, MAKAN, PISTOL, HITUNG, KETAPEL, MENARA, HOCKEY, TINJU, PIANO, EKSPRESI
 
 HELP_LENSA = [
     "Lensa: 2 tangan = kotak | telunjuk bertemu + jempol merenggang = segitiga | 1 tangan bentuk C = bulat | m = 2 lensa",
@@ -1339,7 +1341,8 @@ def main():
              "MENARA": "MENARA: cubit balok, bawa, putar, lepas!",
              "HOCKEY": "AIR HOCKEY: pilih lawan, telapak tangan = pemukul",
              "TINJU": "TINJU: pukul robot, geser kepala untuk menghindar!",
-             "PIANO": "PIANO UDARA: turunkan ujung jari ke tuts"}[mode], 2.5)
+             "PIANO": "PIANO UDARA: turunkan ujung jari ke tuts",
+             "EKSPRESI": "TIRU EKSPRESI: wajah biasa dulu untuk kalibrasi"}[mode], 2.5)
 
     def handle_click(name, now):
         sound.play("filter")
