@@ -15,6 +15,7 @@ import numpy as np
 
 import ekspresi
 import games
+import gestur
 import gitar
 import hockey
 import jari
@@ -166,7 +167,7 @@ HELP_MODE = {
 }
 HELP_UMUM = [
     "Ganti mode: klik tombol di atas, atau cubit (jempol+telunjuk) di tombol | GAME = pilih permainan",
-    "s foto | t timer | r rekam | g GIF | w wajah | f layar penuh | v suara | e hemat | d debug | h | q keluar",
+    "s foto | t timer | r rekam | g GIF | w wajah | f layar penuh | v suara | e hemat | d debug | k rekam gestur | h | q keluar",
 ]
 
 
@@ -1286,6 +1287,7 @@ def main():
     world = poke.PokeWorld(bank, sound.play, say)
     snapper = SnapDetector()
     pincher = PinchDetector()
+    recorder = gestur.Recorder()
     snaps = []  # (titik, waktu) untuk efek kilat jentikan / cubitan
     power = kekuatan.Kekuatan(sound.play, say)
     guitar = gitar.Guitar()  # suara gitar baru disiapkan saat mode GITAR pertama kali dibuka
@@ -1437,6 +1439,7 @@ def main():
         results = landmarker.detect_for_video(mp_image, timestamp_ms)
         hands = [[(lm.x * w, lm.y * h) for lm in lms] for lms in (results.hand_landmarks or [])]
         labels = [hd[0].category_name if hd else "" for hd in (results.handedness or [])]
+        recorder.add(now, st.mode, hands, labels, w, h)
         labels += [""] * (len(hands) - len(labels))
         slots = assign_slots(hands, w)
         lens_mode = st.mode in ("FILTER", "POKE")  # lensa & gestur filter hanya di mode FILTER/POKE
@@ -1657,6 +1660,7 @@ def main():
             draw_v_progress(display, hands, min(1.0, (now - st.g_since) / V_TAHAN))
         if st.debug:
             draw_hand_debug(display, hands, st.poke)
+        recorder.draw(display, now, ui_scale(w))
         cv2.imshow(WINDOW, display)
         if st.fullscreen_pending:
             st.fullscreen_pending = False
@@ -1723,6 +1727,8 @@ def main():
         elif key in (ord('d'), ord('D')):
             st.debug = not st.debug
             say("Debug tangan: ON (hijau = jari terlipat)" if st.debug else "Debug tangan: OFF", 2.0)
+        elif key in (ord('k'), ord('K')):
+            say(recorder.toggle(now), 3.0)
         elif key in (ord('x'), ord('X')):
             world.clear(now)
             say("Semua makhluk dihapus", 1.5)
@@ -1736,6 +1742,9 @@ def main():
     if st.writer is not None:
         st.writer.release()
         print("Video disimpan:", st.rec_path)
+    if recorder.on:
+        recorder.stop()
+        print("Gestur disimpan:", recorder.path, "- analisis: venv/bin/python gestur.py", recorder.path)
     gif.wait()
     if guitar.synth is not None:
         guitar.synth.close()

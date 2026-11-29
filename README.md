@@ -125,6 +125,16 @@ Pengaturan gitar (chord, posisi senar, volume) ada di bagian atas `gitar.py`. Pe
 
 Tombol di dalam permainan (MAIN LAGI, pilih lagu, palet, ULANG/LANJUT level) bisa diklik mouse atau dicubit di udara. Skor tertinggi tersimpan di `skor.json`.
 
+### Rekam gestur (menyetel kepekaan)
+Tekan **k** untuk mulai/berhenti merekam titik-titik tangan (tanpa video) ke `hasil/gestur_*.jsonl`. Sambil merekam, lakukan gerakan yang biasa kamu pakai: mencubit-membuka, mengepal-membuka, menghentak, memukul ke depan. Lalu jalankan
+
+```bash
+venv/bin/python gestur.py            # rekaman terbaru
+venv/bin/python gestur.py hasil/gestur_XXXX.jsonl
+```
+
+Hasilnya laporan kepekaan (juga disimpan sebagai `_laporan.txt`): angka yang disarankan untuk `CUBIT_TUTUP`/`CUBIT_BUKA` (ketapel.py, menara.py), batas kepal, `LEMPAR_KECEPATAN` (kekuatan.py), `PUKUL_CEPAT`/`PUKUL_MEMBESAR` (tinju.py), dibandingkan dengan nilai sekarang.
+
 ### Lensa
 - **Lensa Kotak:** Gunakan ujung telunjuk dan jempol dari **kedua** tangan Anda (total 4 jari). Portal persegi empat terbentuk di antara keempat jari, dan efek filter muncul di dalamnya.
 - **Lensa Segitiga:** Dengan dua tangan, **pertemukan ujung kedua telunjuk** di atas dan **renggangkan kedua jempol** di bawah, seperti membentuk segitiga. Portal segitiga terbentuk di antara ketiga titik itu.
