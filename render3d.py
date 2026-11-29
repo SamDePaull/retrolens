@@ -105,6 +105,44 @@ class Camera:
         return float(P[0]), float(P[2])
 
 
+def unproject_z(cam, sx, sy, z0):
+    """Titik layar -> titik 3D di bidang z = z0 (bidang tegak sejajar layar)."""
+    D = cam.R * (sx - cam.c[0]) / cam.f - cam.U * (sy - cam.c[1]) / cam.f + cam.F
+    t = (z0 - cam.E[2]) / D[2]
+    return cam.E + t * D
+
+
+def beam_faces(cam, a, b, r, color, edge=None):
+    """Batang kotak miring dari titik 3D a ke b (tebal 2r), misalnya lengan robot."""
+    a, b = np.asarray(a, np.float64), np.asarray(b, np.float64)
+    u = b - a
+    L = np.linalg.norm(u)
+    if L < 1e-3:
+        return []
+    u /= L
+    v = np.cross(u, [0, 0, 1.0])
+    if np.linalg.norm(v) < 1e-3:
+        v = np.cross(u, [0, 1.0, 0])
+    v /= np.linalg.norm(v)
+    w = np.cross(u, v)
+    corners = [(sv, sw) for sv, sw in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    A = [a + r * (sv * v + sw * w) for sv, sw in corners]
+    B = [b + r * (sv * v + sw * w) for sv, sw in corners]
+    quads = [([A[i], A[(i + 1) % 4], B[(i + 1) % 4], B[i]],
+              (corners[i][0] + corners[(i + 1) % 4][0]) / 2 * v + (corners[i][1] + corners[(i + 1) % 4][1]) / 2 * w)
+             for i in range(4)]
+    quads += [(A[::-1], -u), (B, u)]
+    out = []
+    for pts, n in quads:
+        P = np.array(pts)
+        n = n / max(1e-6, np.linalg.norm(n))
+        if np.dot(n, cam.E - P.mean(0)) <= 0:
+            continue
+        S, Z = cam.project(P)
+        out.append((float(Z.mean()), S, color, None, shade_of(n), edge))
+    return out
+
+
 def xform(V, angle, pos, spin=0.0, scale=1.0):
     """Balok lokal -> dunia: putar sekitar sumbu y (pamer), skala, putar sekitar z (sudut fisika), geser."""
     if spin:

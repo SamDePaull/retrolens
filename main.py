@@ -21,6 +21,7 @@ import kekuatan
 import ketapel
 import menara
 import poke
+import tinju
 
 # =====================================================================
 # PENGATURAN - ubah nilai di sini sesuai selera
@@ -139,7 +140,8 @@ MODES = ["FILTER", "POKE", "JARI", "GITAR", "KEKUATAN", "GAME"]
 games.GAME_CLASSES["KETAPEL"] = ketapel.Ketapel
 games.GAME_CLASSES["MENARA"] = menara.Menara
 games.GAME_CLASSES["HOCKEY"] = hockey.Hockey
-GAMES = list(games.GAME_CLASSES)  # POTONG, RITME, SUIT, GAMBAR, MAKAN, PISTOL, HITUNG, KETAPEL, MENARA, HOCKEY
+games.GAME_CLASSES["TINJU"] = tinju.Tinju
+GAMES = list(games.GAME_CLASSES)  # POTONG, RITME, SUIT, GAMBAR, MAKAN, PISTOL, HITUNG, KETAPEL, MENARA, HOCKEY, TINJU
 
 HELP_LENSA = [
     "Lensa: 2 tangan = kotak | telunjuk bertemu + jempol merenggang = segitiga | 1 tangan bentuk C = bulat | m = 2 lensa",
@@ -1331,7 +1333,8 @@ def main():
              "HITUNG": "HITUNG CEPAT: jawab dengan jumlah jari",
              "KETAPEL": "KETAPEL: cubit peluru, tarik ke belakang, lepas!",
              "MENARA": "MENARA: cubit balok, bawa, putar, lepas!",
-             "HOCKEY": "AIR HOCKEY: pilih lawan, telapak tangan = pemukul"}[mode], 2.5)
+             "HOCKEY": "AIR HOCKEY: pilih lawan, telapak tangan = pemukul",
+             "TINJU": "TINJU: pukul robot, geser kepala untuk menghindar!"}[mode], 2.5)
 
     def handle_click(name, now):
         sound.play("filter")
