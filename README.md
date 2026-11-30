@@ -125,6 +125,25 @@ Pengaturan gitar (chord, posisi senar, volume) ada di bagian atas `gitar.py`. Pe
 
 Tombol di dalam permainan (MAIN LAGI, pilih lagu, palet, ULANG/LANJUT level) bisa diklik mouse atau dicubit di udara. Skor tertinggi tersimpan di `skor.json`.
 
+### SIHIR (versi web, three.js)
+Tangan penyihir di browser dengan GPU: ratusan ribu percikan api, lingkaran rune 3D, portal ke dunia lain, pendar (bloom) sinematik.
+
+```bash
+./retrolens.sh web        # buka http://localhost:8765/web/ di browser
+./retrolens.sh web off    # matikan
+```
+
+| Mantra | Cara |
+|---|---|
+| Lingkaran sihir | **Telapak terbuka** menghadap kamera: lingkaran rune berlapis berputar mengikuti tangan & kemiringannya, tepinya memercikkan api |
+| Sihir waktu | **Putar telapak** searah jarum jam = waktu maju, berlawanan = waktu MUNDUR (semua percikan terbang kembali ke asalnya, dunia portal ikut mundur) |
+| Perisai | **Dua telapak berdekatan** = perisai mandala besar |
+| Bola energi | **Kepal** = bola plasma terisi, **hentak** = dilempar lalu meledak, **buka** tanpa hentak = meledak di tangan |
+| Portal | **Telunjuk menggambar lingkaran** di udara = portal percikan api ke dunia lain (luar angkasa, pegunungan senja, kota neon bergantian). **Kepal di dalam portal** = tutup |
+| Tali & cambuk | **Cubit dengan dua tangan** = tali cahaya di antaranya. **Cubit satu tangan** = cambuk, ayunkan cepat = meletup |
+
+Di bagian atas halaman: pilih kamera (Mac/iPhone, diingat), FOTO & REKAM (video .webm + suara, tersimpan ke Unduhan), DEMO (tangan sintetis memainkan semua mantra, tanpa kamera), PENGATURAN (jumlah percikan, bloom, terang kamera, warna sihir & tali, kepekaan lempar, suara), PRESENTASI (layar penuh tanpa tombol, cocok untuk OBS). Tombol: F foto, R rekam, P presentasi, G pengaturan, D demo, H bantuan. Pertama kali butuh internet untuk mengunduh three.js & MediaPipe; kamera tetap diproses di komputer sendiri.
+
 ### Rekam gestur (menyetel kepekaan)
 Tekan **k** untuk mulai/berhenti merekam titik-titik tangan (tanpa video) ke `hasil/gestur_*.jsonl`. Sambil merekam, lakukan gerakan yang biasa kamu pakai: mencubit-membuka, mengepal-membuka, menghentak, memukul ke depan. Lalu jalankan
 

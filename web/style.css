@@ -1,0 +1,37 @@
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; color: #f3e9d2; }
+#c { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+#ui { position: fixed; inset: 0; pointer-events: none; }
+#ui > * { pointer-events: auto; }
+#bar { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center;
+       padding: 8px 12px; background: rgba(10, 8, 6, 0.55); border: 1px solid rgba(255, 190, 90, 0.35); border-radius: 12px;
+       backdrop-filter: blur(6px); }
+.brand { font-size: 13px; letter-spacing: 2px; color: #d9c7a3; margin-right: 6px; }
+.brand b { color: #ffb347; }
+#bar button, #bar select { font: 600 12px/1 inherit; letter-spacing: 1px; color: #fff3dc; background: rgba(255, 170, 60, 0.12);
+       border: 1px solid rgba(255, 180, 80, 0.45); border-radius: 8px; padding: 7px 10px; cursor: pointer; }
+#bar select { max-width: 220px; }
+#bar button:hover { background: rgba(255, 170, 60, 0.3); }
+#bar button.on { background: #ff9a2e; color: #1a0f00; }
+#help { position: absolute; left: 14px; bottom: 14px; font-size: 12.5px; line-height: 1.55; padding: 10px 14px;
+        background: rgba(10, 8, 6, 0.5); border-left: 2px solid #ffb347; border-radius: 6px; max-width: 460px; }
+#help .t { letter-spacing: 3px; color: #ffb347; font-weight: 700; margin-bottom: 2px; }
+#help .k { margin-top: 4px; color: #b9ab90; }
+#help b { color: #ffe2b0; }
+#status { position: absolute; right: 14px; bottom: 14px; font-size: 12px; color: #c9b893; text-align: right; white-space: pre; }
+#rec { position: absolute; top: 16px; right: 16px; color: #ff4d4d; font-weight: 700; letter-spacing: 1px; }
+#toast { position: absolute; left: 50%; bottom: 18%; transform: translateX(-50%); font-size: 22px; font-weight: 700;
+         letter-spacing: 2px; color: #ffe2b0; text-shadow: 0 0 12px #ff8a00, 0 0 2px #000; opacity: 0; transition: opacity .3s; }
+#toast.show { opacity: 1; }
+.hidden { display: none !important; }
+body.pres #ui > *:not(#toast) { display: none !important; }
+body.pres .lil-gui { display: none !important; }
+#loading { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 14px; align-items: center; justify-content: center;
+           background: radial-gradient(circle, #1b1206 0%, #000 70%); z-index: 10; transition: opacity .6s; }
+#loading.done { opacity: 0; pointer-events: none; }
+#loading-t { letter-spacing: 2px; color: #ffcf8a; font-size: 14px; text-align: center; max-width: 520px; line-height: 1.6; }
+.spin { width: 64px; height: 64px; border-radius: 50%; border: 3px solid rgba(255, 170, 60, 0.15); border-top-color: #ffb347;
+        animation: sp 1s linear infinite; box-shadow: 0 0 30px rgba(255, 150, 40, .4); }
+@keyframes sp { to { transform: rotate(360deg); } }
+.lil-gui { --background-color: rgba(12, 9, 5, 0.85); --title-background-color: #3a2306; --widget-color: #4a3210;
+           --hover-color: #6a4512; --focus-color: #8a5a18; --number-color: #ffcf8a; --string-color: #ffcf8a; }
+.lil-gui.root { position: fixed; top: 64px; right: 12px; }

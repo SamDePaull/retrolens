@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Retrolens SIHIR</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+      "lil-gui": "https://cdn.jsdelivr.net/npm/lil-gui@0.21.0/dist/lil-gui.esm.min.js",
+      "@mediapipe/tasks-vision": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/vision_bundle.mjs"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <div id="ui">
+    <div id="bar">
+      <span class="brand">RETROLENS <b>SIHIR</b></span>
+      <select id="cam" title="Pilih kamera"></select>
+      <button id="btn-foto" title="Foto (F)">FOTO</button>
+      <button id="btn-rekam" title="Rekam video (R)">REKAM</button>
+      <button id="btn-demo" title="Demo tanpa kamera (D)">DEMO</button>
+      <button id="btn-panel" title="Pengaturan (G)">PENGATURAN</button>
+      <button id="btn-pres" title="Mode presentasi (P)">PRESENTASI</button>
+    </div>
+    <div id="help">
+      <div class="t">MANTRA</div>
+      <div><b>Telapak terbuka</b> &rarr; lingkaran sihir di tangan</div>
+      <div><b>Putar telapak</b> &rarr; sihir waktu (searah jarum jam = maju, berlawanan = mundur)</div>
+      <div><b>Dua telapak berdekatan</b> &rarr; perisai mandala</div>
+      <div><b>Kepal</b> &rarr; bola energi &middot; <b>hentak</b> = lempar &middot; <b>buka</b> = ledakkan</div>
+      <div><b>Telunjuk menggambar lingkaran</b> &rarr; portal &middot; <b>kepal di portal</b> = tutup</div>
+      <div><b>Cubit dua tangan</b> &rarr; tali cahaya &middot; <b>cubit satu tangan</b> = cambuk</div>
+      <div class="k">F foto &middot; R rekam &middot; P presentasi &middot; G pengaturan &middot; D demo &middot; H bantuan</div>
+    </div>
+    <div id="status"></div>
+    <div id="rec" class="hidden">&#9679; REC <span id="rec-t">00:00</span></div>
+    <div id="toast"></div>
+  </div>
+  <div id="loading"><div class="spin"></div><div id="loading-t">Menyiapkan sihir...</div></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

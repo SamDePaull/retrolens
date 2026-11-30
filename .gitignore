@@ -5,3 +5,4 @@ __pycache__/
 *.tmp
 sprites/
 skor.json
+web.log

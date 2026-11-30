@@ -10,6 +10,8 @@
 #   ./retrolens.sh off      -> matikan
 #   ./retrolens.sh status   -> cek sedang ON atau OFF
 #   ./retrolens.sh kamera   -> lihat semua kamera yang terdeteksi beserta nomornya
+#   ./retrolens.sh web      -> versi web SIHIR (three.js) di browser: http://localhost:8765/web/
+#   ./retrolens.sh web off  -> matikan server web
 
 set -uo pipefail
 
@@ -146,13 +148,42 @@ status() {
   fi
 }
 
+WEB_PORT=8765
+WEB_URL="http://localhost:$WEB_PORT/web/"
+
+# PID server web milik folder ini
+web_pids() {
+  ps -A -ww -o pid= -o command= | D="$DIR" awk 'index($0, "http.server") && index($0, ENVIRON["D"]) { print $1 }'
+}
+
+web() {
+  if [ "${1:-}" = "off" ]; then
+    local pids; pids="$(web_pids)"
+    if [ -n "$pids" ]; then kill $pids 2>/dev/null; echo "Server web dimatikan."; else echo "Server web sudah mati."; fi
+    return
+  fi
+  if [ ! -f "$DIR/hand_landmarker.task" ]; then
+    echo "File hand_landmarker.task tidak ada di $DIR"; exit 1
+  fi
+  if [ -z "$(web_pids)" ]; then
+    local py="python3"; [ -x "$PY" ] && py="$PY"
+    nohup "$py" -m http.server "$WEB_PORT" --bind 127.0.0.1 --directory "$DIR" >"$DIR/web.log" 2>&1 &
+    sleep 0.7
+    if [ -z "$(web_pids)" ]; then echo "Server web gagal jalan, lihat $DIR/web.log"; exit 1; fi
+  fi
+  echo "SIHIR (web) jalan di $WEB_URL  (matikan: ./retrolens.sh web off)"
+  echo "Pertama kali butuh internet untuk mengunduh three.js & MediaPipe. Pilih kamera di bagian atas halaman."
+  command -v open >/dev/null 2>&1 && open "$WEB_URL"
+}
+
 case "${1:-}" in
   on|start)   shift; on "$@" ;;
   off|stop)   off ;;
   status)     status ;;
   kamera)     setup; "$PY" "$DIR/cek_kamera.py" "${@:2}" ;;
+  web)        web "${2:-}" ;;
   *)
-    echo "Pakai: ./retrolens.sh on [cam | cam 1 | nomor | URL] [--virtual] | off | status | kamera"
+    echo "Pakai: ./retrolens.sh on [cam | cam 1 | nomor | URL] [--virtual] | off | status | kamera | web [off]"
     echo "  cam = kamera Mac, cam 1 = kamera iPhone, 0/1/2... = nomor kamera, atau URL stream HP"
     exit 1
     ;;
