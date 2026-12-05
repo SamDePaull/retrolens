@@ -126,6 +126,9 @@ SUARA = {
     "gol":      "Glass",
 }
 
+# Watermark di pojok kanan bawah (ikut terekam di foto, video, GIF, dan kamera virtual)
+WATERMARK = "github.com/SamDePaull  |  TikTok @hiddensamm_  |  IG @prima_sam"
+
 # Performa: deteksi tangan/wajah di gambar yang diperkecil (tampilan tetap tajam).
 MODE_HEMAT = True
 LEBAR_DETEKSI = 640
@@ -775,6 +778,22 @@ def put_text(img, text, org, scale, color, thick=1, font=cv2.FONT_HERSHEY_SIMPLE
 
 def text_w(text, scale, thick=1):
     return cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, scale, thick)[0][0]
+
+
+_WM_TEKS = efek.Teks()
+
+
+def draw_watermark(img):
+    """Tulisan kecil semi-transparan di pojok kanan bawah, di atas bilah menu filter."""
+    if not WATERMARK:
+        return
+    h, w = img.shape[:2]
+    s = ui_scale(w)
+    px = max(12, int(19 * s))
+    spr = _WM_TEKS.sprite(WATERMARK, px, (255, 255, 255))
+    tw = spr[1].shape[1] if spr else text_w(WATERMARK, px / 30, 2)
+    th = spr[1].shape[0] if spr else px
+    _WM_TEKS.draw(img, WATERMARK, w - tw - int(10 * s), h - int(46 * s) - th - int(4 * s), px, (255, 255, 255), op=0.8)
 
 
 def draw_menu(img, current, level=3, dual=False):
@@ -1608,6 +1627,8 @@ def main():
             name = FILTERS[st.current[slot]]
             extra = world.creature_in(lens_bbox(lens)) if name == "MONSTER-DEX" else None
             draw_lens(img, lens, name, mask_person, frame_galaxy, now, st.level, extra)
+
+        draw_watermark(img)
 
         # --- Timer foto ---
         countdown = None

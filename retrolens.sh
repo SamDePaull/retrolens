@@ -36,7 +36,7 @@ setup() {
     fi
   fi
 
-  if ! "$PY" -c "import cv2, mediapipe, numpy, PIL, pymunk" >/dev/null 2>&1; then
+  if ! "$PY" -c "import cv2, mediapipe, numpy, PIL, pymunk, sounddevice" >/dev/null 2>&1; then
     echo "Menginstall library (sekali saja)..."
     if command -v uv >/dev/null 2>&1; then
       uv pip install --python "$PY" -r "$DIR/requirements.txt" || exit 1

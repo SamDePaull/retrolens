@@ -7,8 +7,149 @@ Aplikasi filter kamera interaktif menggunakan gesture tangan (hand tracking) den
 - **Dikembangkan lebih lanjut oleh [Sam](https://github.com/SamDePaull):** script on/off, dukungan kamera HP/iPhone, lensa bulat & mode 2 lensa, 4 filter baru, kekuatan filter, filter wajah, foto/video/GIF, kamera virtual, suara efek, dan lainnya.
 
 ## Persyaratan Sistem
-- Python 3.7 atau lebih baru
-- Webcam
+- **macOS** atau **Windows 10/11** (Linux juga bisa, langkahnya mirip macOS)
+- **Python 3.9 sampai 3.12** (disarankan **3.11**). MediaPipe belum tentu tersedia untuk versi Python yang lebih baru.
+- **Git** (untuk mengunduh project)
+- **Webcam** (kamera laptop, webcam USB, atau kamera HP)
+- Koneksi internet saat instal pertama kali (untuk mengunduh library, sekitar 300 MB)
+
+## Tutorial Instal
+
+### macOS
+
+**1. Install Git dan Python**
+
+Buka aplikasi **Terminal** (tekan `Cmd + Spasi`, ketik `Terminal`, lalu Enter), kemudian jalankan:
+```bash
+xcode-select --install
+```
+Perintah ini memasang Git. Kalau muncul pesan "already installed", berarti Git sudah ada.
+
+Setelah itu, unduh **Python 3.11** dari [python.org/downloads/macos](https://www.python.org/downloads/macos/) lalu install seperti aplikasi biasa. Kalau kamu memakai Homebrew, bisa juga dengan `brew install python@3.11`.
+
+Cek hasilnya:
+```bash
+git --version
+python3 --version    # harus 3.9 sampai 3.12
+```
+
+**2. Unduh project**
+```bash
+cd ~/Documents
+git clone https://github.com/SamDePaull/retrolens.git
+cd retrolens
+```
+
+**3. Nyalakan**
+```bash
+chmod +x retrolens.sh   # cukup sekali
+./retrolens.sh on
+```
+Saat pertama kali, script ini otomatis membuat virtual environment, menginstall semua library, lalu menyalakan aplikasi. Prosesnya bisa memakan beberapa menit. Setelah itu, `./retrolens.sh on` langsung menyala.
+
+**4. Izinkan akses kamera**
+
+Saat pertama kali, macOS akan bertanya apakah Terminal boleh memakai kamera. Klik **Izinkan / Allow**. Kalau terlanjur ditolak atau layarnya hitam:
+1. Buka **System Settings > Privacy & Security > Camera**.
+2. Nyalakan **Terminal** (atau **Visual Studio Code** / **iTerm** kalau kamu menjalankannya dari sana).
+3. Tutup Terminal sepenuhnya (`Cmd + Q`), buka lagi, lalu jalankan `./retrolens.sh on`.
+
+Untuk mematikan: tekan **`q`** atau **Esc** di jendela kamera, atau jalankan `./retrolens.sh off`.
+
+### Windows
+
+**1. Install Python**
+
+1. Unduh **Python 3.11** dari [python.org/downloads/windows](https://www.python.org/downloads/windows/) (pilih "Windows installer (64-bit)").
+2. Jalankan installer, lalu **centang "Add python.exe to PATH"** di halaman pertama. Langkah ini penting.
+3. Klik **Install Now**.
+
+**2. Install Git**
+
+Unduh dari [git-scm.com/download/win](https://git-scm.com/download/win) lalu install dengan pilihan bawaan (cukup klik Next sampai selesai).
+
+**3. Cek instalasi**
+
+Buka **Command Prompt** (tekan tombol Windows, ketik `cmd`, lalu Enter) dan jalankan:
+```bat
+python --version
+git --version
+```
+Kalau `python` tidak dikenali, coba `py --version`. Kalau tetap tidak bisa, install ulang Python dan pastikan "Add python.exe to PATH" dicentang.
+
+**4. Unduh project**
+```bat
+cd %USERPROFILE%\Documents
+git clone https://github.com/SamDePaull/retrolens.git
+cd retrolens
+```
+
+**5. Buat virtual environment dan install library**
+```bat
+python -m venv venv
+venv\Scripts\activate
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+Setelah `activate`, di awal baris akan muncul tulisan `(venv)`.
+
+> Kalau memakai **PowerShell** dan muncul error "running scripts is disabled", jalankan sekali `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, ketik `Y`, lalu ulangi `venv\Scripts\activate`. Atau pakai Command Prompt saja.
+
+**6. Jalankan**
+```bat
+python main.py 0
+```
+Angka `0` adalah nomor kamera. Kalau yang terbuka bukan kamera yang kamu mau, coba `python main.py 1`, `2`, dan seterusnya.
+
+**7. Izinkan akses kamera**
+
+Kalau layarnya hitam atau kamera tidak terbuka:
+1. Buka **Settings > Privacy & security > Camera**.
+2. Nyalakan **Camera access** dan **Let desktop apps access your camera**.
+3. Tutup aplikasi lain yang sedang memakai kamera (Zoom, Teams, browser), lalu jalankan lagi.
+
+**Menjalankan lagi di lain waktu:**
+```bat
+cd %USERPROFILE%\Documents\retrolens
+venv\Scripts\activate
+python main.py 0
+```
+
+> Catatan Windows: `retrolens.sh` hanya untuk macOS/Linux. Suara efek sistem (bunyi foto, game) memakai suara bawaan macOS, jadi di Windows tidak berbunyi. Musik dan suara di mode **GITAR**, **PIANO**, dan **EFEK** tetap jalan. Kamera virtual di Windows: install `pip install pyvirtualcam` dan [OBS Studio](https://obsproject.com), lalu jalankan `python main.py 0 --virtual`.
+
+### Instal Manual (macOS / Linux, tanpa `retrolens.sh`)
+```bash
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+python main.py
+```
+
+### File Model MediaPipe
+Semua model sudah ikut di repository, jadi tidak perlu diunduh terpisah:
+1. `hand_landmarker.task` (titik-titik tangan)
+2. `selfie_segmenter.tflite` (memisahkan badan dari background, untuk filter Galaxy dan mode EFEK)
+3. `face_landmarker.task` (filter wajah dan TIRU EKSPRESI)
+
+### Memperbarui ke Versi Terbaru
+```bash
+cd retrolens
+git pull
+pip install -r requirements.txt   # macOS: cukup ./retrolens.sh on, library baru diinstall otomatis
+```
+
+### Masalah yang Sering Muncul
+
+| Masalah | Solusi |
+|---|---|
+| `python` / `python3` tidak dikenali | Install ulang Python. Di Windows, centang **Add python.exe to PATH**. |
+| `No matching distribution found for mediapipe` | Versi Python terlalu baru atau terlalu lama. Pakai Python **3.11**, lalu buat ulang folder `venv`. |
+| `permission denied: ./retrolens.sh` | Jalankan `chmod +x retrolens.sh` sekali. |
+| Layar hitam / kamera tidak terbuka | Izinkan akses kamera (lihat langkah di atas), tutup aplikasi lain yang memakai kamera, atau coba nomor kamera lain (`python main.py 1`). |
+| Kamera yang terbuka salah | macOS: `./retrolens.sh kamera` untuk melihat semua kamera. Windows: coba `python main.py 0`, `1`, `2`. |
+| Aplikasi patah-patah / lambat | Tutup aplikasi berat lain, colokkan charger laptop, dan cukup terangi wajah serta tangan. |
+| Tidak ada suara di mode GITAR / PIANO / EFEK | Pastikan `sounddevice` terinstall (`pip install sounddevice`) dan suara tidak dimatikan (tombol `v`). |
+| Tangan tidak terdeteksi | Pastikan ruangan cukup terang, tangan terlihat utuh di kamera, dan jarak sekitar 0,5 sampai 1,5 meter. |
 
 ## Cara Cepat: ON / OFF (macOS / Linux)
 
@@ -41,55 +182,11 @@ Untuk mengganti kamera bawaan secara permanen, ubah `CAMERA = "mac"` di bagian a
 ```
 Butuh [OBS Studio](https://obsproject.com) versi 30 atau lebih baru. Buka OBS sekali, klik **Start Virtual Camera**, izinkan System Extension di System Settings, lalu tutup OBS. Setelah itu pilih **OBS Virtual Camera** sebagai kamera di Zoom / Meet.
 
+### Watermark
+Di pojok kanan bawah layar ada watermark kecil (`github.com/SamDePaull | TikTok @hiddensamm_ | IG @prima_sam`) yang ikut terekam di foto, video, GIF, dan kamera virtual. Teksnya bisa diubah lewat `WATERMARK` di bagian atas `main.py`.
+
 ### Mengubah Warna & Pengaturan
 Semua warna (garis lensa, glow, teks, warna filter) dan pengaturan gestur ada di bagian **PENGATURAN** di atas `main.py`. Warna memakai urutan **BGR**, bukan RGB.
-
-## Cara Install dan Menjalankan (Manual)
-
-### 1. Clone Repository
-Pertama, clone repository ini ke komputer Anda dan masuk ke foldernya (ganti URL dengan link repository GitHub Anda):
-```bash
-git clone <URL_GITHUB_ANDA>
-cd <NAMA_FOLDER_REPO>
-```
-
-### 2. Buat Virtual Environment (Opsional tapi Sangat Disarankan)
-Gunakan virtual environment agar dependencies (library) tidak bentrok dengan project Python lainnya di komputer Anda.
-```bash
-# Untuk Windows
-python -m venv venv
-venv\Scripts\activate
-
-# Untuk macOS / Linux
-python3 -m venv venv
-source venv/bin/activate
-```
-
-### 3. Install Dependencies
-Install semua library Python yang dibutuhkan dengan menjalankan perintah berikut:
-```bash
-pip install -r requirements.txt
-```
-
-Atau jika Anda ingin menginstallnya secara manual satu per satu:
-```bash
-pip install opencv-python mediapipe numpy pillow
-```
-
-### 4. Pastikan Model MediaPipe Tersedia
-Aplikasi ini membutuhkan file model dari MediaPipe:
-1. `hand_landmarker.task` (Untuk mendeteksi titik pada tangan)
-2. `selfie_segmenter.tflite` (Untuk filter Galaxy / memisahkan background)
-3. `face_landmarker.task` (Untuk filter wajah; diunduh otomatis oleh `./retrolens.sh on` kalau belum ada)
-
-Jika file tersebut belum ada, pastikan untuk meletakkannya di dalam folder yang sama dengan file `main.py`.
-
-### 5. Jalankan Aplikasi
-Jalankan script utamanya dengan mengetik:
-```bash
-python main.py
-```
-*(Gunakan `python3 main.py` jika Anda menggunakan macOS/Linux dan tidak menggunakan virtual environment)*
 
 ## Cara Penggunaan Fitur
 
