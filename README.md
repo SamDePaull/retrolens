@@ -94,7 +94,7 @@ python main.py
 ## Cara Penggunaan Fitur
 
 ### Mode
-Di atas layar ada tombol mode: **FILTER**, **POKE**, **JARI**, **GITAR**, **KEKUATAN**, dan **GAME** (membuka pilihan permainan). Untuk berganti mode, **klik tombolnya pakai mouse**, atau **arahkan jempol+telunjuk ke tombol lalu cubit** (tanpa menyentuh laptop).
+Di atas layar ada tombol mode: **FILTER**, **POKE**, **JARI**, **GITAR**, **KEKUATAN**, **EFEK**, dan **GAME** (membuka pilihan permainan). Untuk berganti mode, **klik tombolnya pakai mouse**, atau **arahkan jempol+telunjuk ke tombol lalu cubit** (tanpa menyentuh laptop).
 
 | Mode | Isi |
 |---|---|
@@ -103,6 +103,19 @@ Di atas layar ada tombol mode: **FILTER**, **POKE**, **JARI**, **GITAR**, **KEKU
 | JARI | Kerangka tangan, status setiap jari (hijau = tegak, merah = terlipat), dan angka jumlah jari tegak (0-10) |
 | GITAR | 6 senar di layar. Tangan **kiri** memilih chord dari jumlah jari tegak (kepal = Em, 1 = C, 2 = G, 3 = Am, 4 = F, 5 = D). Tangan **kanan** menggenjreng: gerakkan telunjuk naik/turun melewati senar |
 | KEKUATAN | Kendalikan partikel energi seperti punya kekuatan super. Satu tangan **menunjuk**: kubus kawat 3D ikut ujung telunjuk. Tangan lain: **kepal** = partikel memadat jadi bola, **buka lebar dengan cepat** = MELEDAK dan kekuatan berganti warna & bentuk (MATAHARI, PETIR, GALAKSI, KRISTAL, PLASMA, CINTA, API). Kepal sampai lingkaran penuh lalu **hentakkan tangan** = bola energi dilempar dan meledak, lalu partikel kembali ke kubus |
+| EFEK | Gestur memicu efek layar penuh, lengkap dengan suara & musik. Laser, hujan, petir langit, dan aura tampil **di belakang badanmu**. Tiap tangan diberi label jumlah jari, nama gestur, dan jari yang tegak. Lihat tabel di bawah |
+
+Gestur di mode **EFEK** (tahan sebentar; efek memudar pelan setelah gestur dilepas):
+
+| Gestur | Efek | Dengan DUA tangan (MAX) |
+|---|---|---|
+| Jempol ke bawah | Hujan deras + petir menyambar; kilatnya membuat badanmu jadi siluet; air memercik di kepala & bahu | Badai lebih deras, petir lebih sering dan bisa menyambar jempolmu |
+| Love jari (jempol menyilang telunjuk) | Hati-hati lucu keluar dari jarimu lalu meletup | Hati **dua tangan**: hati besar berdetak di tanganmu, hati menyembur ke segala arah + sinar berputar |
+| Metal (telunjuk & kelingking) | Disko: bola disko, laser menyapu ruangan, asap, bintik cahaya, musik 124 BPM; laser juga keluar dari ujung jarimu | Laser lebih banyak (juga dari bawah), 3 laser per jari, jaring laser di antara kedua tangan, strobo |
+| Telunjuk ke atas | Petir keluar dari ujung telunjuk ke langit, listrik merayap di tangan | Busur listrik di antara kedua telunjuk + sambaran dari langit |
+| Dua telapak terbuka | Aura api di sekeliling badan, makin besar selama ditahan (lingkar kuning = isi daya) | Tahan 2,5 detik: **AURA API MAX** berwarna biru dengan percikan listrik |
+
+Pengaturan mode EFEK (label tangan, efek di belakang badan, lama tahan gestur, jumlah hujan & hati, ketajaman/beratnya efek cahaya, guncangan, volume, tempo musik) ada di bagian atas `efek.py`. Kalau terasa berat, kecilkan `LEBAR_KERJA`. Suara bisa dimatikan dengan tombol `v`.
 
 Pengaturan gitar (chord, posisi senar, volume) ada di bagian atas `gitar.py`. Pengaturan mode KEKUATAN (jumlah partikel, ukuran kubus, kepekaan ledakan & lemparan, seberapa gelap latar kamera, panjang ekor cahaya, guncangan layar) ada di bagian atas `kekuatan.py`.
 

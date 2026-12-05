@@ -13,6 +13,7 @@ import cv2
 import mediapipe as mp
 import numpy as np
 
+import efek
 import ekspresi
 import games
 import gestur
@@ -139,7 +140,7 @@ FILTERS = ["MONO", "DUAL-TONE", "PIXELATE", "INVERT", "SEPIA", "BLUR", "THERMAL"
            "GLITCH", "NEON", "GALAXY", "VHS", "ASCII", "KALEIDOSKOP", "KARTUN", "GAMEBOY", "MONSTER-DEX"]
 FILTER_WAJAH = ["OFF", "KACAMATA", "LASER", "KUMIS"]
 
-MODES = ["FILTER", "POKE", "JARI", "GITAR", "KEKUATAN", "GAME"]
+MODES = ["FILTER", "POKE", "JARI", "GITAR", "KEKUATAN", "EFEK", "GAME"]
 games.GAME_CLASSES["KETAPEL"] = ketapel.Ketapel
 games.GAME_CLASSES["MENARA"] = menara.Menara
 games.GAME_CLASSES["HOCKEY"] = hockey.Hockey
@@ -161,6 +162,9 @@ HELP_MODE = {
              "Angka besar = jumlah jari tegak dari semua tangan (0-10)"],
     "GITAR": ["Tangan KIRI pilih chord: kepal = Em | 1 jari = C | 2 = G | 3 = Am | 4 = F | 5 = D",
               "Tangan KANAN: gerakkan telunjuk naik/turun melewati senar untuk menggenjreng"],
+    "EFEK": ["Jempol bawah = hujan + petir | Love jari = hati | Love dua tangan = HUJAN CINTA MAX",
+             "Metal = disko + laser | Telunjuk ke atas = petir jari | Dua telapak terbuka (tahan) = aura api",
+             "Gestur yang sama dengan DUA tangan = versi MAX | efek latar tampil di belakang badan"],
     "KEKUATAN": ["Satu tangan MENUNJUK = kubus energi ikut ujung telunjuk",
                  "Tangan lain: KEPAL = partikel memadat jadi bola | buka lebar CEPAT = MELEDAK (kekuatan berganti)",
                  "Kepal sampai lingkaran penuh, lalu HENTAKKAN tangan = lempar bola energi"],
@@ -1291,6 +1295,7 @@ def main():
     snaps = []  # (titik, waktu) untuk efek kilat jentikan / cubitan
     power = kekuatan.Kekuatan(sound.play, say)
     guitar = gitar.Guitar()  # suara gitar baru disiapkan saat mode GITAR pertama kali dibuka
+    fx = efek.Efek(lambda: sound.on, say)  # mode EFEK; suaranya disiapkan saat mode pertama kali dibuka
     scores = games.Scores()
     game_objs = {}
 
@@ -1316,12 +1321,16 @@ def main():
         if st.mode == "POKE":  # keluar dari mode Poke: hapus makhluk, bola, petir
             world.clear(time.time())
             st.zap_hands = False
+        if st.mode == "EFEK":
+            fx.leave()
         st.mode = mode
         st.poke = mode == "POKE"
         st.lenses.clear()
         st.g_cur = None
         if mode == "GITAR":
             get_synth()
+        if mode == "EFEK":
+            fx.enter(time.time())
         if mode in GAMES:
             game = get_game(mode)
             if game.NEEDS_FACE:
@@ -1332,6 +1341,7 @@ def main():
              "JARI": "Mode JARI: tunjukkan jari-jarimu",
              "GITAR": "Mode GITAR: kiri pilih chord, kanan genjreng",
              "KEKUATAN": "Mode KEKUATAN: tunjuk = kubus, kepal = bola energi",
+             "EFEK": "Mode EFEK: jempol bawah, love, metal, telunjuk atas, dua telapak",
              "POTONG": "POTONG BUAH: ayunkan telunjuk untuk menebas!",
              "RITME": "RITME: pilih lagu dulu",
              "SUIT": "SUIT: angkat tanganmu untuk mulai",
@@ -1538,13 +1548,16 @@ def main():
 
         # Mask badan orang (untuk GALAXY & makhluk di belakang badan) - dihitung sekali per frame
         mask_person = None
+        mask_small = None  # masker ukuran deteksi (mode EFEK memakainya langsung, lebih ringan)
         need_galaxy = any(FILTERS[st.current[sl]] == "GALAXY" for sl in st.lenses)
-        if segmenter is not None and (need_galaxy or world.needs_mask):
+        if segmenter is not None and (need_galaxy or world.needs_mask or st.mode == "EFEK"):
             seg_result = segmenter.segment_for_video(mp_image, timestamp_ms)
             if seg_result.category_mask is not None:
-                mask_person = seg_result.category_mask.numpy_view()
-                if mask_person.shape != (h, w):
-                    mask_person = cv2.resize(mask_person, (w, h), interpolation=cv2.INTER_NEAREST)
+                mask_small = seg_result.category_mask.numpy_view()
+                if need_galaxy or world.needs_mask:
+                    mask_person = mask_small
+                    if mask_person.shape != (h, w):
+                        mask_person = cv2.resize(mask_person, (w, h), interpolation=cv2.INTER_NEAREST)
 
         # --- Filter wajah (digambar sebelum lensa, supaya ikut kena efek lensa) ---
         face_name = FILTER_WAJAH[st.face]
@@ -1578,6 +1591,9 @@ def main():
             power.draw(img, now)
         elif st.mode == "JARI":
             jari.draw_fingers(img, hands, labels, top=top_y)
+        elif st.mode == "EFEK":
+            fx.update(hands, labels, now, frame_dt, w, h)
+            fx.draw(img, now, mask_small, top_y)
         elif st.mode == "GITAR":
             guitar.update(hands, labels, now, w, h, sound.on)
             guitar.draw(img, now)
@@ -1748,6 +1764,7 @@ def main():
     gif.wait()
     if guitar.synth is not None:
         guitar.synth.close()
+    fx.close()
     if virtual is not None:
         virtual.close()
     cap.release()
