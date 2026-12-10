@@ -249,9 +249,12 @@ class Scores:
     def best(self, key):
         return self.data.get(key, 0)
 
-    def submit(self, key, value):
-        """Simpan kalau rekor baru. Kembalikan True kalau rekor baru."""
-        if value <= self.best(key):
+    def submit(self, key, value, lower=False):
+        """Simpan kalau rekor baru (lower=True: makin kecil makin baik, mis. waktu). Kembalikan True kalau rekor baru."""
+        if lower:
+            if key in self.data and value >= self.data[key]:
+                return False
+        elif value <= self.best(key):
             return False
         self.data[key] = value
         try:

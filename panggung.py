@@ -429,25 +429,22 @@ class Partikel:
             if jenis == "titik":
                 r = max(1, int(ukuran * pg.k * (0.4 + 0.6 * f)))
                 cv2.circle(pg.fg, pg.P((x, y)), r, [c * f for c in warna], -1, A)
-            elif jenis == "kilau":
-                r = ukuran * (0.3 + 0.7 * math.sin(math.pi * min(1.0, t / umur)))
+            elif jenis == "kilau":  # memudar dengan mengecil (bukan menggelap) supaya rapi juga di latar terang
+                r = ukuran * (0.3 + 0.7 * math.sin(math.pi * min(1.0, t / umur))) * min(1.0, f * 3)
                 c = (int(x), int(y))
-                col = [int(v * min(1.0, f * 1.5)) for v in warna]
+                col = warna
                 for a in (rot, rot + math.pi / 2):
                     dx, dy = math.cos(a) * r, math.sin(a) * r
                     cv2.line(img, (int(x - dx), int(y - dy)), (int(x + dx), int(y + dy)), col, max(1, int(r / 7)), A)
                 cv2.circle(pg.fg, pg.P(c), max(1, int(r * pg.k * 0.8)), [v * f for v in warna], -1, A)
-            elif jenis == "konfeti":
-                a, b = ukuran, ukuran * 0.45 * abs(math.cos(rot * 2))
+            elif jenis == "konfeti":  # memudar dengan mengecil
+                k = min(1.0, f * 4)
+                a, b = ukuran * k, ukuran * 0.45 * abs(math.cos(rot * 2)) * k
                 ca, sa = math.cos(rot), math.sin(rot)
                 pts = np.array([(x + ca * a - sa * b, y + sa * a + ca * b), (x - ca * a - sa * b, y - sa * a + ca * b),
                                 (x - ca * a + sa * b, y - sa * a - ca * b), (x + ca * a + sa * b, y + sa * a - ca * b)],
                                np.int32)
-                if f < 0.25:
-                    col = [int(v * f * 4) for v in warna]
-                else:
-                    col = warna
-                cv2.fillConvexPoly(img, pts, col, A)
+                cv2.fillConvexPoly(img, pts, warna, A)
             elif jenis == "hati":
                 S = max(6, int(ukuran) // 2 * 2)
                 P8, I8 = self._hati(S, warna)
