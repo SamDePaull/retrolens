@@ -26,6 +26,7 @@ import kekuatan
 import ketapel
 import kuis
 import menara
+import pahlawan
 import panggung
 import piano
 import poke
@@ -154,7 +155,8 @@ games.GAME_CLASSES["HOCKEY"] = hockey.Hockey
 games.GAME_CLASSES["TINJU"] = tinju.Tinju
 games.GAME_CLASSES["PIANO"] = piano.Piano
 games.GAME_CLASSES["EKSPRESI"] = ekspresi.Ekspresi
-GAMES = list(games.GAME_CLASSES)  # POTONG, RITME, SUIT, GAMBAR, MAKAN, PISTOL, HITUNG, KETAPEL, MENARA, HOCKEY, TINJU, PIANO, EKSPRESI
+games.GAME_CLASSES["PAHLAWAN"] = pahlawan.PahlawanEnergi
+GAMES = list(games.GAME_CLASSES)  # POTONG, RITME, SUIT, GAMBAR, MAKAN, PISTOL, HITUNG, KETAPEL, MENARA, HOCKEY, TINJU, PIANO, EKSPRESI, PAHLAWAN
 # Tab DATE: permainan berdua untuk kencan (tampil di menu DATE, bukan di menu GAME)
 DATE_CLASSES = {"BENANG": benang.BenangMerah, "KUIS": kuis.KuisKompak, "HATI": hati.HatiBerdua}
 DATE_GAMES = list(DATE_CLASSES)
@@ -1347,7 +1349,7 @@ def main():
             cls = games.GAME_CLASSES[name]
             if name == "RITME":
                 game_objs[name] = cls(sound.play, scores, get_synth, lambda: sound.on)
-            elif name == "PIANO" or name in DATE_GAMES:
+            elif name in ("PIANO", "PAHLAWAN") or name in DATE_GAMES:
                 game_objs[name] = cls(sound.play, scores, lambda: sound.on)
             else:
                 game_objs[name] = cls(sound.play, scores)
@@ -1395,6 +1397,7 @@ def main():
              "TINJU": "TINJU: pukul robot, geser kepala untuk menghindar!",
              "PIANO": "PIANO UDARA: turunkan ujung jari ke tuts",
              "EKSPRESI": "TIRU EKSPRESI: wajah biasa dulu untuk kalibrasi",
+             "PAHLAWAN": "PAHLAWAN ENERGI: telapak = tembak, kepal = perisai, dua telapak + dorong = SUPER",
              "BENANG": "BENANG MERAH: masing-masing angkat SATU tangan, kelingking jadi ujung benang",
              "KUIS": "KUIS KOMPAK: pilih tema, lalu jawab dengan MENUNJUK kiri / kanan",
              "HATI": "HATI BERDUA: pilih BEBAS atau TANTANGAN, masing-masing pakai SATU tangan"}[mode], 2.5)

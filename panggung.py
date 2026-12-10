@@ -834,6 +834,24 @@ def kotak(img, x0, y0, x1, y1, r, warna, alpha=1.0, tepi=None, tebal=2):
             cv2.ellipse(img, (cx, cy), (r, r), 0, a, a + 90, tepi, t, A)
 
 
+def ikon_tangan(img, c, R, ang, col, t, buka=True, cermin=False):
+    """Tangan sederhana: telapak + 4 jari (+ jempol). ang = kemiringan dalam derajat (0 = jari ke atas)."""
+    r = math.radians(ang)
+    ca, sa = math.cos(r), math.sin(r)
+    sx = -1 if cermin else 1
+
+    def P(x, y):
+        x *= sx
+        return (int(c[0] + (x * ca - y * sa) * R), int(c[1] + (x * sa + y * ca) * R))
+
+    pts = [P(-0.22, -0.18), P(0.22, -0.18), P(0.24, 0.18), P(0.0, 0.3), P(-0.24, 0.18)]
+    cv2.fillPoly(img, [np.array(pts, np.int32)], col, cv2.LINE_AA)
+    for x, L in zip((-0.165, -0.055, 0.055, 0.165), (0.34, 0.4, 0.36, 0.27) if buka else (0.08, 0.09, 0.08, 0.07)):
+        cv2.line(img, P(x, -0.16), P(x, -0.16 - L), col, t, cv2.LINE_AA)
+    if buka:
+        cv2.line(img, P(-0.2, 0.06), P(-0.42, -0.12), col, t, cv2.LINE_AA)
+
+
 def tombol(img, rect, label, hover=False, warna=PINK, teks=None):
     """Tombol bertema DATE (kotak bulat, huruf TTF)."""
     x0, y0, x1, y1 = [int(v) for v in rect]

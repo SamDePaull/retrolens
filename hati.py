@@ -247,24 +247,6 @@ def _garis(img, pts, col, t, tutup=False):
     cv2.polylines(img, [np.array(pts, np.float32).astype(np.int32)], tutup, col, max(1, int(t)), cv2.LINE_AA)
 
 
-def _tangan_ikon(img, c, R, ang, col, t, buka=True, cermin=False):
-    """Tangan sederhana: telapak + 4 jari (+ jempol). ang = kemiringan dalam derajat (0 = jari ke atas)."""
-    r = math.radians(ang)
-    ca, sa = math.cos(r), math.sin(r)
-    sx = -1 if cermin else 1
-
-    def P(x, y):
-        x *= sx
-        return (int(c[0] + (x * ca - y * sa) * R), int(c[1] + (x * sa + y * ca) * R))
-
-    pts = [P(-0.22, -0.18), P(0.22, -0.18), P(0.24, 0.18), P(0.0, 0.3), P(-0.24, 0.18)]
-    cv2.fillPoly(img, [np.array(pts, np.int32)], col, cv2.LINE_AA)
-    for x, L in zip((-0.165, -0.055, 0.055, 0.165), (0.34, 0.4, 0.36, 0.27) if buka else (0.08, 0.09, 0.08, 0.07)):
-        cv2.line(img, P(x, -0.16), P(x, -0.16 - L), col, t, cv2.LINE_AA)
-    if buka:
-        cv2.line(img, P(-0.2, 0.06), P(-0.42, -0.12), col, t, cv2.LINE_AA)
-
-
 def ikon_pose(img, nama, c, R, col):
     """Gambar ikon pose di titik tengah c, kira-kira selebar 2R."""
     t = max(2, int(R * 0.11))
@@ -273,8 +255,8 @@ def ikon_pose(img, nama, c, R, col):
     if nama == "HATI":
         _garis(img, _hati_pts(c, R * 0.8), col, t, True)
     elif nama == "TOS":
-        _tangan_ikon(img, (cx - 0.27 * R, cy + 0.12 * R), R, 20, col, t, True, cermin=False)
-        _tangan_ikon(img, (cx + 0.27 * R, cy + 0.12 * R), R, -20, col, t, True, cermin=True)
+        pg.ikon_tangan(img, (cx - 0.27 * R, cy + 0.12 * R), R, 20, col, t, True, cermin=False)
+        pg.ikon_tangan(img, (cx + 0.27 * R, cy + 0.12 * R), R, -20, col, t, True, cermin=True)
         for k in (-1, 0, 1):
             a = math.radians(-90 + 40 * k)
             p0 = (cx + math.cos(a) * 0.5 * R, cy - 0.45 * R + math.sin(a) * 0.12 * R)
@@ -289,7 +271,7 @@ def ikon_pose(img, nama, c, R, col):
         cv2.ellipse(img, (int(cx + 0.08 * R), int(cy - 0.16 * R)), (int(0.17 * R), int(0.17 * R)), 0, -60, 240, col, t, A)
     elif nama == "TINJU":
         for sx in (-1, 1):
-            _tangan_ikon(img, (cx + sx * 0.44 * R, cy), R * 0.95, sx * -90, col, t, False, cermin=sx > 0)
+            pg.ikon_tangan(img, (cx + sx * 0.44 * R, cy), R * 0.95, sx * -90, col, t, False, cermin=sx > 0)
         for k in (-1, 1):
             cv2.line(img, (int(cx), int(cy + k * 0.38 * R)), (int(cx), int(cy + k * 0.62 * R)), col, max(1, t // 2), A)
             cv2.line(img, (int(cx + 0.12 * R), int(cy + k * 0.34 * R)), (int(cx + 0.3 * R), int(cy + k * 0.52 * R)),
