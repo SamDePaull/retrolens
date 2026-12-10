@@ -191,7 +191,7 @@ Semua warna (garis lensa, glow, teks, warna filter) dan pengaturan gestur ada di
 ## Cara Penggunaan Fitur
 
 ### Mode
-Di atas layar ada tombol mode: **FILTER**, **POKE**, **JARI**, **GITAR**, **KEKUATAN**, **EFEK**, dan **GAME** (membuka pilihan permainan). Untuk berganti mode, **klik tombolnya pakai mouse**, atau **arahkan jempol+telunjuk ke tombol lalu cubit** (tanpa menyentuh laptop).
+Di atas layar ada tombol mode: **FILTER**, **POKE**, **JARI**, **GITAR**, **KEKUATAN**, **EFEK**, **DATE** (permainan berdua untuk kencan), dan **GAME** (membuka pilihan permainan). Untuk berganti mode, **klik tombolnya pakai mouse**, atau **arahkan jempol+telunjuk ke tombol lalu cubit** (tanpa menyentuh laptop).
 
 | Mode | Isi |
 |---|---|
@@ -234,6 +234,15 @@ Pengaturan gitar (chord, posisi senar, volume) ada di bagian atas `gitar.py`. Pe
 | **EKSPRESI** | Tiru wajah emoji: KAGET, SENYUM LEBAR, MULUT O, MONYONG, MATA TERPEJAM, KEDIP SEBELAH, ALIS NAIK, CEMBERUT, KEPALA MIRING. Mulai dengan wajah biasa 2 detik (kalibrasi), lalu 10 ekspresi acak @ 4 detik; mirip 75% = BERHASIL, lebih cepat = bonus. Di akhir muncul kolase foto wajahmu di tiap ekspresi, tombol **SIMPAN** menyimpannya ke `hasil/`. Butuh `face_landmarker.task` |
 
 Tombol di dalam permainan (MAIN LAGI, pilih lagu, palet, ULANG/LANJUT level) bisa diklik mouse atau dicubit di udara. Skor tertinggi tersimpan di `skor.json`.
+
+### Permainan berdua (tombol DATE)
+Tab pink **DATE** berisi permainan untuk dimainkan berdua di depan satu kamera, misalnya saat kencan. **Masing-masing pakai SATU tangan** (kamera membaca 2 tangan sekaligus), atau satu orang memakai dua tangan. Setiap permainan punya pemandangan sendiri yang tampil **di belakang badan kalian** (memakai `selfie_segmenter.tflite`), musik dan suara efek (dibuat langsung dengan numpy, tanpa file lagu), dan **foto kenangan** yang otomatis disimpan ke `hasil/` dengan watermark.
+
+| Permainan | Cara main |
+|---|---|
+| **BENANG MERAH** | Benang merah takdir menyambungkan **ujung kelingking** kalian berdua, dengan latar langit malam berbulan. Bekerja sama menggerakkan benang untuk **menangkap bintang** yang jatuh (bintang emas = +5, hati = +1 nyawa) dan **menghindari gunting**. Benang putus kalau kena gunting atau kalau kalian **terlalu berjauhan** (benang memutih dan bergetar dulu sebagai peringatan) = nyawa berkurang (3 nyawa). Menangkap berturut-turut = COMBO (poin x2, x3, x4). Makin lama makin cepat dan gunting makin banyak. Di akhir: photostrip (saat mulai, beberapa momen skor, dan saat benang putus) tersimpan otomatis |
+
+Pengaturan bersama (pemandangan di belakang badan, kepekatan latar, ketajaman efek cahaya, volume, simpan foto otomatis) ada di bagian atas `panggung.py`. Pengaturan BENANG MERAH (nyawa, panjang benang, seberapa jauh boleh berjauhan, kecepatan) ada di bagian atas `benang.py`.
 
 ### SIHIR (versi web, three.js)
 Tangan penyihir di browser dengan GPU: ratusan ribu percikan api, lingkaran rune 3D, portal ke dunia lain, pendar (bloom) sinematik.

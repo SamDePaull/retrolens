@@ -13,6 +13,7 @@ import cv2
 import mediapipe as mp
 import numpy as np
 
+import benang
 import efek
 import ekspresi
 import games
@@ -23,6 +24,7 @@ import jari
 import kekuatan
 import ketapel
 import menara
+import panggung
 import piano
 import poke
 import tinju
@@ -143,7 +145,7 @@ FILTERS = ["MONO", "DUAL-TONE", "PIXELATE", "INVERT", "SEPIA", "BLUR", "THERMAL"
            "GLITCH", "NEON", "GALAXY", "VHS", "ASCII", "KALEIDOSKOP", "KARTUN", "GAMEBOY", "MONSTER-DEX"]
 FILTER_WAJAH = ["OFF", "KACAMATA", "LASER", "KUMIS"]
 
-MODES = ["FILTER", "POKE", "JARI", "GITAR", "KEKUATAN", "EFEK", "GAME"]
+MODES = ["FILTER", "POKE", "JARI", "GITAR", "KEKUATAN", "EFEK", "DATE", "GAME"]
 games.GAME_CLASSES["KETAPEL"] = ketapel.Ketapel
 games.GAME_CLASSES["MENARA"] = menara.Menara
 games.GAME_CLASSES["HOCKEY"] = hockey.Hockey
@@ -151,6 +153,13 @@ games.GAME_CLASSES["TINJU"] = tinju.Tinju
 games.GAME_CLASSES["PIANO"] = piano.Piano
 games.GAME_CLASSES["EKSPRESI"] = ekspresi.Ekspresi
 GAMES = list(games.GAME_CLASSES)  # POTONG, RITME, SUIT, GAMBAR, MAKAN, PISTOL, HITUNG, KETAPEL, MENARA, HOCKEY, TINJU, PIANO, EKSPRESI
+# Tab DATE: permainan berdua untuk kencan (tampil di menu DATE, bukan di menu GAME)
+DATE_CLASSES = {"BENANG": benang.BenangMerah}
+DATE_GAMES = list(DATE_CLASSES)
+games.GAME_CLASSES.update(DATE_CLASSES)
+SEMUA_GAME = GAMES + DATE_GAMES
+LABEL_MENU = {"BENANG": "BENANG MERAH", "KUIS": "KUIS KOMPAK", "HATI": "HATI BERDUA"}
+PINK = (180, 105, 255)  # warna tab DATE
 
 HELP_LENSA = [
     "Lensa: 2 tangan = kotak | telunjuk bertemu + jempol merenggang = segitiga | 1 tangan bentuk C = bulat | m = 2 lensa",
@@ -173,7 +182,7 @@ HELP_MODE = {
                  "Kepal sampai lingkaran penuh, lalu HENTAKKAN tangan = lempar bola energi"],
 }
 HELP_UMUM = [
-    "Ganti mode: klik tombol di atas, atau cubit (jempol+telunjuk) di tombol | GAME = pilih permainan",
+    "Ganti mode: klik tombol di atas, atau cubit (jempol+telunjuk) di tombol | GAME = permainan | DATE = game berdua",
     "s foto | t timer | r rekam | g GIF | w wajah | f layar penuh | v suara | e hemat | d debug | k rekam gestur | h | q keluar",
 ]
 
@@ -796,6 +805,9 @@ def draw_watermark(img):
     _WM_TEKS.draw(img, WATERMARK, w - tw - int(10 * s), h - int(46 * s) - th - int(4 * s), px, (255, 255, 255), op=0.8)
 
 
+panggung.WATERMARK_FN = draw_watermark  # photostrip game DATE juga diberi watermark
+
+
 def draw_menu(img, current, level=3, dual=False):
     h, w = img.shape[:2]
     s = ui_scale(w)
@@ -847,17 +859,19 @@ def mode_buttons(w):
     return [(m, x + i * (bw + gap), top, x + i * (bw + gap) + bw, top + bh) for i, m in enumerate(MODES)]
 
 
-def game_menu_buttons(w):
-    """Kotak pilihan permainan (ikon + nama) dalam grid 2 baris, muncul di bawah bilah mode saat GAME diklik."""
+def menu_buttons(w, menu):
+    """Kotak pilihan permainan (ikon + nama), muncul di bawah bilah mode saat GAME / DATE diklik.
+    GAME = grid 2 baris; DATE = satu baris kotak yang lebih besar."""
+    items = DATE_GAMES if menu == "DATE" else GAMES
     s = ui_scale(w)
-    n = len(GAMES)
+    n = len(items)
     cols = n if n <= 6 else (n + 1) // 2
-    bw, bh, gap = int(128 * s), int(80 * s), int(8 * s)
+    bw, bh, gap = (int(170 * s), int(96 * s), int(10 * s)) if menu == "DATE" else (int(128 * s), int(80 * s), int(8 * s))
     bw = min(bw, (w - 20 - gap * (cols - 1)) // cols)
     top = mode_buttons(w)[0][4] + int(10 * s)
     x = (w - (bw * cols + gap * (cols - 1))) // 2
     out = []
-    for i, g in enumerate(GAMES):
+    for i, g in enumerate(items):
         r, c = divmod(i, cols)
         x0 = x + c * (bw + gap) + (bw + gap) // 2 * (r == 1 and n % cols != 0 and n > cols)  # baris 2 di tengah
         y0 = top + r * (bh + gap)
@@ -865,15 +879,15 @@ def game_menu_buttons(w):
     return out
 
 
-def ui_bottom(w, menu_open):
-    return max(b[4] for b in (game_menu_buttons(w) if menu_open else mode_buttons(w)))
+def ui_bottom(w, menu):
+    return max(b[4] for b in (menu_buttons(w, menu) if menu else mode_buttons(w)))
 
 
-def ui_targets(w, h, menu_open, game=None):
+def ui_targets(w, h, menu, game=None):
     """Semua yang bisa diklik / dicubit: [(nama, (x0, y0, x1, y1))]."""
     targets = [(n, (x0, y0, x1, y1)) for n, x0, y0, x1, y1 in mode_buttons(w)]
-    if menu_open:
-        targets += [(n, (x0, y0, x1, y1)) for n, x0, y0, x1, y1 in game_menu_buttons(w)]
+    if menu:
+        targets += [(n, (x0, y0, x1, y1)) for n, x0, y0, x1, y1 in menu_buttons(w, menu)]
     if game is not None:
         targets += game.buttons(w, h)
     return targets
@@ -886,9 +900,9 @@ def target_at(targets, pt, margin=0):
     return None
 
 
-def draw_mode_bar(img, mode, hover=None, cursors=(), menu_open=False):
+def draw_mode_bar(img, mode, hover=None, cursors=(), menu=None):
     s = ui_scale(img.shape[1])
-    tiles = game_menu_buttons(img.shape[1]) if menu_open else []
+    tiles = menu_buttons(img.shape[1], menu) if menu else []
     if tiles:  # panel gelap di belakang grid permainan
         pad = int(8 * s)
         x0p, y0p = min(t[1] for t in tiles) - pad, min(t[2] for t in tiles) - pad
@@ -896,22 +910,25 @@ def draw_mode_bar(img, mode, hover=None, cursors=(), menu_open=False):
         roi = img[max(0, y0p):y1p, max(0, x0p):x1p]
         cv2.addWeighted(roi, 0.35, np.zeros_like(roi), 0.65, 0, dst=roi)
     for name, x0, y0, x1, y1 in mode_buttons(img.shape[1]) + tiles:
-        active = name == mode or (name == "GAME" and mode in GAMES) or (name == "GAME" and menu_open)
+        active = (name == mode or (name == "GAME" and (mode in GAMES or menu == "GAME"))
+                  or (name == "DATE" and (mode in DATE_GAMES or menu == "DATE")))
         hovered = name == hover
         roi = img[y0:y1, x0:x1]
-        fill = np.full_like(roi, (0, 200, 255) if active else (60, 60, 60))
+        pink = name == "DATE" or name in DATE_GAMES
+        fill = np.full_like(roi, (PINK if pink else (0, 200, 255)) if active else ((90, 50, 100) if pink else (60, 60, 60)))
         cv2.addWeighted(roi, 0.25 if active else 0.45, fill, 0.75 if active else 0.55, 0, dst=roi)
         cv2.rectangle(img, (x0, y0), (x1, y1), (255, 255, 255) if hovered else (30, 30, 30), 3 if hovered else 1)
+        label = LABEL_MENU.get(name, name) if menu else name
         sc = 0.6 * s
-        while text_w(name, sc, 2) > x1 - x0 - int(10 * s) and sc > 0.3 * s:  # nama panjang: perkecil huruf
+        while text_w(label, sc, 2) > x1 - x0 - int(10 * s) and sc > 0.3 * s:  # nama panjang: perkecil huruf
             sc -= 0.05 * s
-        tw = text_w(name, sc, 2)
-        if name in GAMES and menu_open:  # kotak permainan: ikon di atas, nama di bawah
+        tw = text_w(label, sc, 2)
+        if name in SEMUA_GAME and menu:  # kotak permainan: ikon di atas, nama di bawah
             games.draw_icon(img, name, ((x0 + x1) / 2, y0 + (y1 - y0) * 0.4), (y1 - y0) * 0.26)
             ty = y1 - int(9 * s)
         else:
             ty = (y0 + y1) // 2 + int(7 * s)
-        cv2.putText(img, name, ((x0 + x1 - tw) // 2, ty), cv2.FONT_HERSHEY_SIMPLEX,
+        cv2.putText(img, label, ((x0 + x1 - tw) // 2, ty), cv2.FONT_HERSHEY_SIMPLEX,
                     sc, (20, 20, 20) if active else (235, 235, 235), 2, cv2.LINE_AA)
     for (cx, cy), pinching in cursors:  # kursor jari di dekat bilah mode
         cv2.circle(img, (int(cx), int(cy)), int(12 * s), (0, 255, 0) if pinching else (255, 255, 255), 2, cv2.LINE_AA)
@@ -1104,13 +1121,13 @@ def resolve_sound(name):
 
 class Suara:
     def __init__(self, on):
-        self.available = shutil.which("afplay") is not None
-        self.on = on and self.available
+        self.available = shutil.which("afplay") is not None  # suara sistem macOS (afplay)
+        self.on = on  # musik GITAR / PIANO / EFEK / DATE (sounddevice) tetap jalan di Windows
         self.paths = {k: resolve_sound(v) for k, v in SUARA.items()}
 
     def play(self, event):
         path = self.paths.get(event)
-        if self.on and path:
+        if self.on and self.available and path:
             subprocess.Popen(["afplay", "-v", "0.5", path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
@@ -1301,7 +1318,7 @@ def main():
         toast=None, flash_until=0.0, countdown_end=None, last_tick=None,
         g_cur=None, g_slot="A", g_since=0.0, g_fired=None, g_last=0.0, last_action=0.0,
         fps=0.0, prev_time=None, last_ts=0, poke=False, zap_hands=False, poke_hint=0.0, debug=False,
-        mode="FILTER", click=None, was_pinch=False, last_click=0.0, menu_open=False,
+        mode="FILTER", click=None, was_pinch=False, last_click=0.0, menu=None,
     )
 
     def say(msg, dur=2.5):
@@ -1328,7 +1345,7 @@ def main():
             cls = games.GAME_CLASSES[name]
             if name == "RITME":
                 game_objs[name] = cls(sound.play, scores, get_synth, lambda: sound.on)
-            elif name == "PIANO":
+            elif name == "PIANO" or name in DATE_GAMES:
                 game_objs[name] = cls(sound.play, scores, lambda: sound.on)
             else:
                 game_objs[name] = cls(sound.play, scores)
@@ -1342,6 +1359,8 @@ def main():
             st.zap_hands = False
         if st.mode == "EFEK":
             fx.leave()
+        if st.mode in SEMUA_GAME:
+            get_game(st.mode).leave()
         st.mode = mode
         st.poke = mode == "POKE"
         st.lenses.clear()
@@ -1350,7 +1369,7 @@ def main():
             get_synth()
         if mode == "EFEK":
             fx.enter(time.time())
-        if mode in GAMES:
+        if mode in SEMUA_GAME:
             game = get_game(mode)
             if game.NEEDS_FACE:
                 game.face_ok = ensure_face_landmarker()
@@ -1373,16 +1392,17 @@ def main():
              "HOCKEY": "AIR HOCKEY: pilih lawan, telapak tangan = pemukul",
              "TINJU": "TINJU: pukul robot, geser kepala untuk menghindar!",
              "PIANO": "PIANO UDARA: turunkan ujung jari ke tuts",
-             "EKSPRESI": "TIRU EKSPRESI: wajah biasa dulu untuk kalibrasi"}[mode], 2.5)
+             "EKSPRESI": "TIRU EKSPRESI: wajah biasa dulu untuk kalibrasi",
+             "BENANG": "BENANG MERAH: masing-masing angkat SATU tangan, kelingking jadi ujung benang"}[mode], 2.5)
 
     def handle_click(name, now):
         sound.play("filter")
-        if name == "GAME":
-            st.menu_open = not st.menu_open
-        elif name in MODES or name in GAMES:
-            st.menu_open = False
+        if name in ("GAME", "DATE"):
+            st.menu = None if st.menu == name else name
+        elif name in MODES or name in SEMUA_GAME:
+            st.menu = None
             set_mode(name)
-        elif st.mode in GAMES:
+        elif st.mode in SEMUA_GAME:
             get_game(st.mode).click(name, now)
 
     def on_mouse(event, x, y, flags, param):
@@ -1474,11 +1494,11 @@ def main():
         lens_mode = st.mode in ("FILTER", "POKE")  # lensa & gestur filter hanya di mode FILTER/POKE
 
         # --- Klik tombol: mouse, atau cubit jempol+telunjuk di atas tombol ---
-        game = get_game(st.mode) if st.mode in GAMES else None
-        top_y = ui_bottom(w, st.menu_open)
+        game = get_game(st.mode) if st.mode in SEMUA_GAME else None
+        top_y = ui_bottom(w, st.menu)
         if game is not None:
             game.top = top_y
-        targets = ui_targets(w, h, st.menu_open, game)
+        targets = ui_targets(w, h, st.menu, game)
         hover, cursors, pinch_now, ui_hands = None, [], False, set()
         for hi, p in enumerate(hands):
             cur = ((p[4][0] + p[8][0]) / 2, (p[4][1] + p[8][1]) / 2)
@@ -1500,8 +1520,8 @@ def main():
         if clicked:
             st.last_click = now
             handle_click(clicked, now)
-            game = get_game(st.mode) if st.mode in GAMES else None
-            top_y = ui_bottom(w, st.menu_open)
+            game = get_game(st.mode) if st.mode in SEMUA_GAME else None
+            top_y = ui_bottom(w, st.menu)
             if game is not None:
                 game.top = top_y
 
@@ -1567,9 +1587,10 @@ def main():
 
         # Mask badan orang (untuk GALAXY & makhluk di belakang badan) - dihitung sekali per frame
         mask_person = None
-        mask_small = None  # masker ukuran deteksi (mode EFEK memakainya langsung, lebih ringan)
+        mask_small = None  # masker ukuran deteksi (mode EFEK & game DATE memakainya langsung, lebih ringan)
         need_galaxy = any(FILTERS[st.current[sl]] == "GALAXY" for sl in st.lenses)
-        if segmenter is not None and (need_galaxy or world.needs_mask or st.mode == "EFEK"):
+        game_mask = game is not None and game.NEEDS_MASK
+        if segmenter is not None and (need_galaxy or world.needs_mask or st.mode == "EFEK" or game_mask):
             seg_result = segmenter.segment_for_video(mp_image, timestamp_ms)
             if seg_result.category_mask is not None:
                 mask_small = seg_result.category_mask.numpy_view()
@@ -1577,6 +1598,8 @@ def main():
                     mask_person = mask_small
                     if mask_person.shape != (h, w):
                         mask_person = cv2.resize(mask_person, (w, h), interpolation=cv2.INTER_NEAREST)
+        if game_mask:
+            game.mask = mask_small
 
         # --- Filter wajah (digambar sebelum lensa, supaya ikut kena efek lensa) ---
         face_name = FILTER_WAJAH[st.face]
@@ -1687,7 +1710,7 @@ def main():
             gif_progress = "Membuat GIF..."
         if game is not None:
             game.draw_ui(display, now, hover)
-        draw_mode_bar(display, st.mode, hover, cursors, st.menu_open)
+        draw_mode_bar(display, st.mode, hover, cursors, st.menu)
         help_lines = (game.HELP if game is not None else HELP_MODE[st.mode]) + HELP_UMUM
         draw_hud(display, help_lines if st.show_help else None,
                  st.rec_start if st.writer is not None else None,
@@ -1749,11 +1772,8 @@ def main():
             cv2.setMouseCallback(WINDOW, on_mouse)
             st.fullscreen_pending = st.fullscreen
         elif key in (ord('v'), ord('V')):
-            if sound.available:
-                sound.on = not sound.on
-                say("Suara: ON" if sound.on else "Suara: OFF", 1.5)
-            else:
-                say("Suara tidak tersedia di komputer ini")
+            sound.on = not sound.on
+            say("Suara: ON" if sound.on else "Suara: OFF", 1.5)
         elif key in (ord('e'), ord('E')):
             st.eco = not st.eco
             say("Mode hemat: ON" if st.eco else "Mode hemat: OFF (deteksi resolusi penuh)", 1.5)
@@ -1786,6 +1806,7 @@ def main():
     if guitar.synth is not None:
         guitar.synth.close()
     fx.close()
+    panggung.tutup()
     if virtual is not None:
         virtual.close()
     cap.release()

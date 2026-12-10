@@ -25,6 +25,7 @@ from poke import affine, blend_rgba
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONT = cv2.FONT_HERSHEY_SIMPLEX
+PINK_IKON = (180, 105, 255)
 
 
 # ---------------------------------------------------------------------
@@ -198,6 +199,36 @@ def draw_icon(img, name, c, r):
         cv2.circle(img, P(-0.32, -0.25), int(r * 0.13), (30, 30, 30), -1, A)
         cv2.circle(img, P(0.32, -0.25), int(r * 0.13), (30, 30, 30), -1, A)
         cv2.ellipse(img, P(0, 0.38), (int(r * 0.22), int(r * 0.28)), 0, 0, 360, (30, 30, 30), -1, A)
+    elif name == "BENANG":  # benang merah melengkung di antara dua kelingking, bintang di atasnya
+        pts = np.array([P(-0.95 + 1.9 * i / 20, 0.25 + 0.45 * math.sin(math.pi * i / 20)) for i in range(21)], np.int32)
+        cv2.polylines(img, [pts], False, (60, 40, 235), max(2, t + 1), A)
+        for sx in (-1, 1):
+            cv2.ellipse(img, P(sx * 0.95, 0.2), (int(r * 0.12), int(r * 0.32)), 0, 0, 360, (190, 200, 240), -1, A)
+            cv2.circle(img, P(sx * 0.95, 0.18), int(r * 0.12), (80, 60, 245), -1, A)
+        star = [P(0.42 * math.cos(-math.pi / 2 + i * math.pi / 5) * (1 if i % 2 == 0 else 0.45),
+                  -0.45 + 0.42 * math.sin(-math.pi / 2 + i * math.pi / 5) * (1 if i % 2 == 0 else 0.45)) for i in range(10)]
+        cv2.fillPoly(img, [np.array(star, np.int32)], (60, 215, 255), A)
+    elif name == "KUIS":  # gelembung tanya + panah kiri/kanan
+        cv2.ellipse(img, P(0, -0.2), (int(r * 0.62), int(r * 0.5)), 0, 0, 360, (250, 250, 250), -1, A)
+        cv2.fillPoly(img, [np.array([P(-0.15, 0.2), P(0.15, 0.2), P(-0.3, 0.55)], np.int32)], (250, 250, 250), A)
+        cv2.putText(img, "?", P(-0.17, 0.0), FONT, r / 30, PINK_IKON, max(2, t + 1), A)
+        for sx in (-1, 1):
+            cv2.arrowedLine(img, P(sx * 0.62, 0.72), P(sx * 1.0, 0.72), PINK_IKON, max(2, t), A, tipLength=0.45)
+    elif name == "HATI":  # hati dari dua tangan: dua belahan warna berbeda
+        hp = [(16 * math.sin(a) ** 3 / 17, -(13 * math.cos(a) - 5 * math.cos(2 * a) - 2 * math.cos(3 * a)
+                                             - math.cos(4 * a)) / 17) for a in np.linspace(0, 2 * math.pi, 40)]
+        left = [P(-abs(px) * 0.95, py * 0.95 + 0.05) for px, py in hp]
+        right = [P(abs(px) * 0.95, py * 0.95 + 0.05) for px, py in hp]
+        cv2.fillPoly(img, [np.array(left, np.int32)], (150, 80, 255), A)
+        cv2.fillPoly(img, [np.array(right, np.int32)], (200, 130, 255), A)
+        cv2.line(img, P(0, -0.5), P(0, 0.8), (255, 255, 255), max(1, t), A)
+    elif name == "PAHLAWAN":  # bola energi biru dengan sinar
+        for i in range(8):
+            a = i * math.pi / 4
+            cv2.line(img, P(0.45 * math.cos(a), 0.45 * math.sin(a)), P(0.95 * math.cos(a), 0.95 * math.sin(a)),
+                     (255, 220, 120), max(2, t), A)
+        cv2.circle(img, P(0, 0), int(r * 0.5), (255, 200, 60), -1, A)
+        cv2.circle(img, P(0, 0), int(r * 0.3), (255, 250, 220), -1, A)
     else:
         sc = r / 18
         tw = cv2.getTextSize(name[:1], FONT, sc, 2)[0][0]
@@ -235,6 +266,7 @@ class Game:
     NAME = ""
     HELP = []
     NEEDS_FACE = False  # True = main.py mengisi self.faces (titik-titik wajah) setiap frame
+    NEEDS_MASK = False  # True = main.py mengisi self.mask (masker segmentasi badan) setiap frame
 
     def __init__(self, sfx=None, scores=None):
         self.sfx = sfx or (lambda event: None)
@@ -243,8 +275,13 @@ class Game:
         self.w, self.h = 1280, 720
         self.faces = []
         self.face_ok = True  # False kalau model wajah tidak ada
+        self.mask = None
 
     def enter(self, now):
+        pass
+
+    def leave(self):
+        """Dipanggil saat pindah ke mode / permainan lain (mis. untuk mematikan musik)."""
         pass
 
     def update(self, hands, labels, now, dt, w, h):
