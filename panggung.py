@@ -752,8 +752,8 @@ def photostrip(fotos, judul, sub, kertas=(236, 226, 252), tinta=(110, 40, 150), 
         P, A = make_heart(S, soft, False)
         P8, I8 = to_sprite(P * 0.35, A * 0.35)
         blit(out, P8, I8, int(rng.uniform(0, W - S)), int(rng.uniform(0, H - S)))
-    _TEKS.draw(out, judul, W / 2, 54, 46 if kolom > 1 else 40, tinta, "judul", center=True)
-    _TEKS.draw(out, sub, W / 2, 104, 24, tuple(int(v * 0.8) for v in tinta), center=True)
+    _TEKS.draw(out, judul, W / 2, 54, pas(judul, 46 if kolom > 1 else 40, W - 40, "judul"), tinta, "judul", center=True)
+    _TEKS.draw(out, sub, W / 2, 104, pas(sub, 24, W - 40), tuple(int(v * 0.8) for v in tinta), center=True)
     for i, item in enumerate(fotos):
         foto, ket = item[0], item[1]
         col = item[2] if len(item) > 2 else tinta
@@ -764,6 +764,85 @@ def photostrip(fotos, judul, sub, kertas=(236, 226, 252), tinta=(110, 40, 150), 
         cv2.rectangle(out, (x, y), (x + tw + 16, y + th + 16), (255, 255, 255), -1)
         if foto is not None:
             out[y + 8:y + 8 + th, x + 8:x + 8 + tw] = cv2.resize(foto, (tw, th), interpolation=cv2.INTER_AREA)
-        _TEKS.draw(out, ket, x + (tw + 16) / 2, y + th + 16 + cap / 2 + 4, 24, col, center=True)
+        _TEKS.draw(out, ket, x + (tw + 16) / 2, y + th + 16 + cap / 2 + 4, pas(ket, 24, tw + 10), col, center=True)
     _TEKS.draw(out, "RETROLENS", 20, H - 46, 22, tuple(int(v * 0.8) for v in tinta), "judul")
     return out
+
+
+# ---------------------------------------------------------------------
+# Tulisan & tombol
+# ---------------------------------------------------------------------
+
+def lebar_teks(text, px, kind="tebal"):
+    f = _TEKS._font(kind, px)
+    if f is None:
+        return cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, px / 30, 2)[0][0]
+    return f.getlength(text)
+
+
+def pas(text, px, maks, kind="tebal", minimal=12):
+    """Ukuran huruf terbesar (<= px) supaya text muat dalam lebar maks."""
+    px = int(px)
+    while px > minimal and lebar_teks(text, px, kind) > maks:
+        px -= 2
+    return px
+
+
+def bungkus(text, px, maks, kind="tebal"):
+    """Pecah kalimat jadi beberapa baris yang muat dalam lebar maks."""
+    lines, cur = [], ""
+    for wd in text.split():
+        t = (cur + " " + wd).strip()
+        if not cur or lebar_teks(t, px, kind) <= maks:
+            cur = t
+        else:
+            lines.append(cur)
+            cur = wd
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+def kotak(img, x0, y0, x1, y1, r, warna, alpha=1.0, tepi=None, tebal=2):
+    """Kotak bersudut bulat, isi semi-transparan, garis tepi opsional."""
+    h, w = img.shape[:2]
+    x0, y0, x1, y1 = int(x0), int(y0), int(x1), int(y1)
+    r = int(max(1, min(r, (x1 - x0) // 2, (y1 - y0) // 2)))
+    a0, b0, a1, b1 = max(0, x0), max(0, y0), min(w, x1), min(h, y1)
+    if a1 <= a0 or b1 <= b0:
+        return
+    m = np.zeros((y1 - y0, x1 - x0), np.uint8)
+    cv2.rectangle(m, (r, 0), (x1 - x0 - r, y1 - y0), 255, -1)
+    cv2.rectangle(m, (0, r), (x1 - x0, y1 - y0 - r), 255, -1)
+    for cx, cy in ((r, r), (x1 - x0 - r - 1, r), (r, y1 - y0 - r - 1), (x1 - x0 - r - 1, y1 - y0 - r - 1)):
+        cv2.circle(m, (cx, cy), r, 255, -1, cv2.LINE_AA)
+    m = m[b0 - y0:b1 - y0, a0 - x0:a1 - x0]
+    roi = img[b0:b1, a0:a1]
+    if alpha > 0:
+        k = cv2.cvtColor(m, cv2.COLOR_GRAY2BGR)
+        if alpha < 0.999:
+            k = cv2.convertScaleAbs(k, alpha=alpha)
+        col = np.empty_like(roi)
+        col[:] = warna
+        cv2.multiply(roi, cv2.bitwise_not(k), dst=roi, scale=1 / 255)
+        cv2.add(roi, cv2.multiply(col, k, scale=1 / 255), dst=roi)
+    if tepi is not None:
+        A = cv2.LINE_AA
+        t = max(1, int(tebal))
+        cv2.line(img, (x0 + r, y0), (x1 - r, y0), tepi, t, A)
+        cv2.line(img, (x0 + r, y1), (x1 - r, y1), tepi, t, A)
+        cv2.line(img, (x0, y0 + r), (x0, y1 - r), tepi, t, A)
+        cv2.line(img, (x1, y0 + r), (x1, y1 - r), tepi, t, A)
+        for (cx, cy), a in (((x0 + r, y0 + r), 180), ((x1 - r, y0 + r), 270), ((x1 - r, y1 - r), 0), ((x0 + r, y1 - r), 90)):
+            cv2.ellipse(img, (cx, cy), (r, r), 0, a, a + 90, tepi, t, A)
+
+
+def tombol(img, rect, label, hover=False, warna=PINK, teks=None):
+    """Tombol bertema DATE (kotak bulat, huruf TTF)."""
+    x0, y0, x1, y1 = [int(v) for v in rect]
+    s = max(0.5, img.shape[1] / 1280)
+    kotak(img, x0, y0, x1, y1, (y1 - y0) // 2, warna if hover else tuple(int(v * 0.55) for v in warna), 0.85,
+          (255, 255, 255) if hover else tuple(int(v * 0.9) for v in warna), max(2, int((3 if hover else 2) * s)))
+    T = teks or _TEKS
+    px = pas(label, int((y1 - y0) * 0.46), x1 - x0 - 16 * s)
+    T.draw(img, label, (x0 + x1) / 2, (y0 + y1) / 2, px, (255, 255, 255), center=True)

@@ -23,6 +23,7 @@ import hockey
 import jari
 import kekuatan
 import ketapel
+import kuis
 import menara
 import panggung
 import piano
@@ -154,7 +155,7 @@ games.GAME_CLASSES["PIANO"] = piano.Piano
 games.GAME_CLASSES["EKSPRESI"] = ekspresi.Ekspresi
 GAMES = list(games.GAME_CLASSES)  # POTONG, RITME, SUIT, GAMBAR, MAKAN, PISTOL, HITUNG, KETAPEL, MENARA, HOCKEY, TINJU, PIANO, EKSPRESI
 # Tab DATE: permainan berdua untuk kencan (tampil di menu DATE, bukan di menu GAME)
-DATE_CLASSES = {"BENANG": benang.BenangMerah}
+DATE_CLASSES = {"BENANG": benang.BenangMerah, "KUIS": kuis.KuisKompak}
 DATE_GAMES = list(DATE_CLASSES)
 games.GAME_CLASSES.update(DATE_CLASSES)
 SEMUA_GAME = GAMES + DATE_GAMES
@@ -1393,7 +1394,8 @@ def main():
              "TINJU": "TINJU: pukul robot, geser kepala untuk menghindar!",
              "PIANO": "PIANO UDARA: turunkan ujung jari ke tuts",
              "EKSPRESI": "TIRU EKSPRESI: wajah biasa dulu untuk kalibrasi",
-             "BENANG": "BENANG MERAH: masing-masing angkat SATU tangan, kelingking jadi ujung benang"}[mode], 2.5)
+             "BENANG": "BENANG MERAH: masing-masing angkat SATU tangan, kelingking jadi ujung benang",
+             "KUIS": "KUIS KOMPAK: pilih tema, lalu jawab dengan MENUNJUK kiri / kanan"}[mode], 2.5)
 
     def handle_click(name, now):
         sound.play("filter")
