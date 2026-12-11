@@ -26,6 +26,8 @@ from poke import affine, blend_rgba
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONT = cv2.FONT_HERSHEY_SIMPLEX
 PINK_IKON = (180, 105, 255)
+# Ikon game yang tinggal di modul lain: nama -> fungsi(img, (x, y), r). Diisi modul game itu sendiri.
+IKON = {}
 
 
 # ---------------------------------------------------------------------
@@ -130,6 +132,9 @@ def draw_icon(img, name, c, r):
     """Ikon kecil tiap permainan untuk menu GAME (digambar, tanpa file gambar). c = tengah, r = setengah ukuran."""
     x, y = int(c[0]), int(c[1])
     r = max(6, int(r))
+    if name in IKON:
+        IKON[name](img, (x, y), r)
+        return
     t = max(1, r // 8)
     A = cv2.LINE_AA
     P = lambda dx, dy: (int(x + dx * r), int(y + dy * r))

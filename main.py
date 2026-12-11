@@ -869,15 +869,19 @@ def menu_buttons(w, menu):
     items = DATE_GAMES if menu == "DATE" else GAMES
     s = ui_scale(w)
     n = len(items)
-    cols = n if n <= 6 else (n + 1) // 2
+    rows = 1 if n <= 6 else (2 if n <= 18 else 3)
+    cols = -(-n // rows)
     bw, bh, gap = (int(170 * s), int(96 * s), int(10 * s)) if menu == "DATE" else (int(128 * s), int(80 * s), int(8 * s))
+    if rows == 3:
+        bh = int(70 * s)
     bw = min(bw, (w - 20 - gap * (cols - 1)) // cols)
     top = mode_buttons(w)[0][4] + int(10 * s)
     x = (w - (bw * cols + gap * (cols - 1))) // 2
     out = []
     for i, g in enumerate(items):
         r, c = divmod(i, cols)
-        x0 = x + c * (bw + gap) + (bw + gap) // 2 * (r == 1 and n % cols != 0 and n > cols)  # baris 2 di tengah
+        in_row = min(cols, n - r * cols)  # baris terakhir yang tidak penuh: taruh di tengah
+        x0 = x + c * (bw + gap) + (cols - in_row) * (bw + gap) // 2
         y0 = top + r * (bh + gap)
         out.append((g, x0, y0, x0 + bw, y0 + bh))
     return out
@@ -1349,7 +1353,7 @@ def main():
             cls = games.GAME_CLASSES[name]
             if name == "RITME":
                 game_objs[name] = cls(sound.play, scores, get_synth, lambda: sound.on)
-            elif name in ("PIANO", "PAHLAWAN") or name in DATE_GAMES:
+            elif name in ("PIANO", "PAHLAWAN") or name in DATE_GAMES or getattr(cls, "PAKAI_SUARA", False):
                 game_objs[name] = cls(sound.play, scores, lambda: sound.on)
             else:
                 game_objs[name] = cls(sound.play, scores)
@@ -1400,7 +1404,8 @@ def main():
              "PAHLAWAN": "PAHLAWAN ENERGI: telapak = tembak, kepal = perisai, dua telapak + dorong = SUPER",
              "BENANG": "BENANG MERAH: masing-masing angkat SATU tangan, kelingking jadi ujung benang",
              "KUIS": "KUIS KOMPAK: pilih tema, lalu jawab dengan MENUNJUK kiri / kanan",
-             "HATI": "HATI BERDUA: pilih BEBAS atau TANTANGAN, masing-masing pakai SATU tangan"}[mode], 2.5)
+             "HATI": "HATI BERDUA: pilih BEBAS atau TANTANGAN, masing-masing pakai SATU tangan"}.get(
+                 mode) or getattr(games.GAME_CLASSES.get(mode), "TOAST", mode), 2.5)
 
     def handle_click(name, now):
         sound.play("filter")
