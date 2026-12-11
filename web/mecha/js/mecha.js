@@ -694,7 +694,10 @@ export class Mecha {
       const pk = this.posPemukul(this.pemukul.find(p => p.id === 'k' + s), V());
       if (k.genggam && k.genggam[s]) {
         k.genggam[s] = false;
-        if (!this.pegang[s] && this.roket[s].keadaan === 'siap') this.ambil(s, pk, k.bantu ? 7 : 2.8);
+        // dengan kamera: jangkauan 3.4 di sekitar kepalan, dan kalau tangan sudah rendah juga cari ke bawah (mobil di tanah)
+        if (!this.pegang[s] && this.roket[s].keadaan === 'siap') {
+          if (!this.ambil(s, pk, k.bantu ? 7 : 3.4) && !k.bantu && pk.y < 6.5) this.ambil(s, V(pk.x, 1.4, pk.z), 3.2);
+        }
       }
       if (k.lepas && k.lepas[s]) { k.lepas[s] = false; if (this.pegang[s]) this.lempar(s); }
       const pg = this.pegang[s];

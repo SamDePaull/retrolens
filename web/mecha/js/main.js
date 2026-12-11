@@ -13,7 +13,9 @@ import { Pasukan, JENIS } from './enemies.js';
 import { Pelacak, orangSintetis, tanganSintetis } from './pose.js';
 import { Suara } from './audio.js';
 import { Perekam, Pemutar } from './replay.js';
-import { LEVELS, ARENA, MENU } from './levels.js';
+import { LEVELS, ARENA, MENU, LATIHAN } from './levels.js';
+import { Latihan } from './latihan.js';
+import { pikto, tombol as tombolHTML, KARTU_KAMERA, KARTU_KEYBOARD, TUJUAN, BARIS_PANDUAN } from './panduan.js';
 
 const WATERMARK = 'MECHA RAKSASA  |  github.com/SamDePaull  |  TikTok @hiddensamm_  |  IG @prima_sam';
 const $ = id => document.getElementById(id);
@@ -28,7 +30,7 @@ const loadingT = $('loading-t');
 const SIMPAN = 'retro.mecha';
 let simpanan = {};
 try { simpanan = JSON.parse(localStorage.getItem(SIMPAN) || '{}') || {}; } catch (e) { simpanan = {}; }
-const prog = Object.assign({ buka: 0, bintang: {}, jenis: 'garuda', warna: 0, suara: true, musik: true }, simpanan);
+const prog = Object.assign({ buka: 0, bintang: {}, jenis: 'garuda', warna: 0, suara: true, musik: true, latihan: false, panduan: true }, simpanan);
 if (!MODEL[prog.jenis]) prog.jenis = 'garuda';
 if (!(prog.warna >= 0 && prog.warna < WARNA.length)) prog.warna = 0;
 const simpanProg = () => { try { localStorage.setItem(SIMPAN, JSON.stringify(prog)); } catch (e) { /* penyimpanan penuh / diblokir */ } };
@@ -86,6 +88,7 @@ let skalaWaktu = 1, lambatSampai = 0, lambatSkala = 1, guncang = 0, kenaT = 0, r
 let kb = [new Penggerak(), new Penggerak()], otak = null, pamer = null;
 let kotaPenting = [];
 let ujiPose = false, ujiT = 0;
+let latihan = null, kTerakhir = [null, null], tabCara = 'kamera', panduanKunci = '';
 let toastT = 0, pesanT = 0, replayT = 0, replaySkala = 1;
 const tombol = new Set();
 
@@ -165,7 +168,7 @@ const app = {
   },
   onMechaKena(m, dmg) { if (app.mode === 'kampanye') kenaT = Math.min(1, kenaT + 0.18 + dmg / 18); },
   onMechaTumbang(m) {
-    if (!L) return;
+    if (!L || L.jenis === 'latihan') return;
     if (L.jenis === 'kampanye') { if (L.fase === 'main' || L.fase === 'jeda') kalah('MECHA TUMBANG'); }
     else if (L.fase === 'main') koVersus(mechas.indexOf(m));
   },
@@ -190,7 +193,8 @@ const app = {
     suara.ganti('tempur');
   },
   onPesan(t) { pesan(t, '', 2); },
-  onTangkis(m, cara) { if (L) L.pantul = (L.pantul || 0) + 1; toast(cara === 'perisai' ? 'PANTUL!' : 'TANGKIS!', 0.7); },
+  onTangkis(m, cara) { if (L) L.pantul = (L.pantul || 0) + 1; latihan?.tangkis(cara); toast(cara === 'perisai' ? 'PANTUL!' : 'TANGKIS!', 0.7); },
+  onMusuhKena(mu, dmg, jenis) { latihan?.kena(mu, dmg, jenis); },
   onLemparKena() { toast('LEMPARAN JITU!', 0.9); },
 };
 
@@ -217,6 +221,8 @@ function buangKota() {
 
 function bersihkan() {
   suara.diam();
+  if (latihan) { latihan.buang(); latihan = null; }
+  kTerakhir = [null, null];
   if (pemutar) { pemutar.selesai(); pemutar = null; }
   for (const m of mechas) m.dispose();
   mechas = [];
@@ -439,6 +445,7 @@ function langkah(dt) {
   const siap = L && L.fase === 'siap';
   for (let i = 0; i < mechas.length; i++) {
     let k = kendali(i, dt);
+    kTerakhir[i] = k;
     if (siap) k = kunci(k);
     mechas[i].langkah(dt, k);
   }
@@ -447,7 +454,7 @@ function langkah(dt) {
   kota?.update(dt);
   if (pasukan?.sinarBos && !pasukan.sinarBos.direkam) { pasukan.sinarBos.direkam = true; rekamObj(pasukan.sinarBos); }
   perekam?.rekam(dt);
-  if (L) (L.jenis === 'kampanye' ? updateKampanye : updateVersus)(dt);
+  if (L) (L.jenis === 'kampanye' ? updateKampanye : L.jenis === 'latihan' ? updateLatihan : updateVersus)(dt);
 }
 
 // ------------------------------------------------------------------ kampanye
@@ -600,6 +607,42 @@ function kalah(alasan) {
   pesan(alasan, alasan === 'KOTA HANCUR' ? 'Terlalu banyak gedung yang runtuh.' : 'Mecha kehabisan tenaga.', 3);
 }
 
+// ------------------------------------------------------------------ latihan (boneka, langkah demi langkah)
+function mulaiLatihan() {
+  idxLevel = -1; VS = null;
+  siapkanDunia(LATIHAN, 'kampanye', false);
+  // boneka di depan-kanan layar supaya tidak tertutup badan mecha, masih dalam jangkauan tinju
+  const BON = V(-5, 0, 5);
+  const m = new Mecha(app, { jenis: prog.jenis, warna: prog.warna, pos: V(0, 0, 0), yaw: Math.atan2(BON.x, BON.z), tim: 0 });
+  mechas = [m];
+  kb = [new Penggerak(), new Penggerak()];
+  const bon = pasukan.spawn('boneka', BON, { skala: 1.4 });
+  bon.yaw = Math.atan2(-BON.x, -BON.z); bon.root.rotation.y = bon.yaw;
+  const lepas = m.lepasRoket.bind(m);
+  m.lepasRoket = (s) => { lepas(s); latihan?.roket(); };
+  L = { jenis: 'latihan', fase: 'main', tMain: 0, mati: 0, runtuh: 0, pantul: 0, kota: 1, antre: [] };
+  latihan = new Latihan({
+    app, pelacak, scene, fx, suara, toast,
+    kota: () => kota, mecha: () => mechas[0], boneka: () => bon, kendali: () => kTerakhir[0],
+    kamera: () => pelacak.aktif || ujiPose,
+    nyalakanKamera: () => aturKamera(true),
+    aksi: (a) => {
+      if (a === 'kampanye') { if (prog.buka === 0 && !prog.bintang[0]) mulaiLevel(0); else bukaLevels(); }
+      else if (a === 'ulang') mulaiLatihan();
+      else keMenu();
+    },
+    selesai: () => { prog.latihan = true; simpanProg(); labelMenu(); },
+  });
+  siapkanHud();
+  suara.ganti('menu'); suara.hujan(false);
+  camPos.set(0, 16, -26); camLihat.set(0, 7, 14);
+  mode = 'main';
+  tampil('hud');
+  latihan.mulai();
+}
+
+function updateLatihan(dt) { L.tMain += dt; latihan?.update(dt); }
+
 // ------------------------------------------------------------------ versus
 function mulaiVersus(cpu) {
   VS = { cpu, skor: [0, 0], ronde: 0, pemenang: -1 };
@@ -683,16 +726,79 @@ function akhirRonde(pemenang, judul) {
 
 // ------------------------------------------------------------------ HUD
 function siapkanHud() {
-  const vs = app.mode === 'versus';
+  const vs = app.mode === 'versus', lt = !!(L && L.jenis === 'latihan');
   $('hud-p2').classList.toggle('hidden', !vs);
-  $('hud-kota').classList.toggle('hidden', vs);
+  $('hud-kota').classList.toggle('hidden', vs || lt);
+  $('hud-kiri').classList.toggle('hidden', lt);       // latihan: panel punya tombol sendiri (Enter/Esc/F tetap jalan)
+  if (!lt) $('latihan').classList.add('hidden');
   $('hud-ronde').classList.toggle('hidden', !vs);
   $('hud-bos').classList.add('hidden');
-  teks('hud-level', vs ? 'VERSUS' : `LEVEL ${idxLevel + 1}: ${spec.nama}`);
+  teks('hud-level', vs ? 'VERSUS' : lt ? 'LATIHAN' : `LEVEL ${idxLevel + 1}: ${spec.nama}`);
   teks('hud-gel', '');
-  teks('hud-tips', vs ? '' : spec.tips);
+  teks('hud-tips', vs || lt ? '' : tipsLevel());
   $('hud-pesan').textContent = '';
   teks('hud-hitung', '');
+  bangunPanduan();
+}
+
+const tipsLevel = () => ((pelacak.aktif || ujiPose) ? spec.tips : (spec.tipsKb || spec.tips)) || '';
+
+// ------------------------------------------------------------------ panduan kontrol saat main (pojok kiri, tombol P)
+function kunciPanduan() {
+  const kam = pelacak.aktif || ujiPose;
+  const dua = app.mode === 'versus' && VS && !VS.cpu && !kam;
+  return [kam, dua, !!(L && L.jenis === 'latihan'), prog.panduan].join();
+}
+function bangunPanduan() {
+  const el = $('panduan');
+  panduanKunci = kunciPanduan();
+  const kam = pelacak.aktif || ujiPose, dua = app.mode === 'versus' && VS && !VS.cpu && !kam;
+  el.classList.toggle('hidden', !prog.panduan || !!(L && L.jenis === 'latihan'));
+  el.classList.toggle('kamera', !!kam);
+  el.innerHTML = `<div class="pd-judul">${kam ? 'GERAK BADAN' : 'KEYBOARD'}<span>P = sembunyikan</span></div>`
+    + (dua ? '<div class="pd-kolom"><span>P1</span><span>P2</span></div>' : '')
+    + BARIS_PANDUAN.map(b => `<div class="pd-baris" data-id="${b.id}">`
+      + `<div class="pd-ikon">${kam ? pikto(b.ikonMini || b.ikon, 'mini') : tombolHTML(b.p1, b.tahan)}</div>`
+      + (dua ? `<div class="pd-ikon p2">${tombolHTML(b.p2, b.tahan)}</div>` : '')
+      + `<div class="pd-ket"><b>${b.judul}</b><span class="pd-sub">${kam ? b.kamera : (b.ketKb || '')}</span></div>`
+      + (b.id === 'roket' ? '<div class="pd-isi"><i></i></div>' : '') + '</div>').join('');
+  el._baris = {};
+  for (const r of el.querySelectorAll('.pd-baris')) el._baris[r.dataset.id] = { r, sub: r.querySelector('.pd-sub'), isi: r.querySelector('.pd-isi i'), aktif: false, siap: false };
+}
+function updatePanduan() {
+  if (kunciPanduan() !== panduanKunci) bangunPanduan();
+  const el = $('panduan');
+  if (el.classList.contains('hidden') || !el._baris || !mechas.length) return;
+  const m = mechas[0], k = kTerakhir[0], kam = pelacak.aktif || ujiPose;
+  const g = k && k.gerak ? k.gerak : { x: 0, z: 0 };
+  const pegang = !!(m.pegang.L || m.pegang.R);
+  const roketSiap = m.roket.L.keadaan === 'siap' || m.roket.R.keadaan === 'siap';
+  const aktif = {
+    gerak: Math.abs(g.x) > 0.15 || Math.abs(g.z) > 0.15,
+    tinju: (m.kecP.kL || 0) > 8 || (m.kecP.kR || 0) > 8,
+    sinar: m.sinarAktif, perisai: m.perisaiAktif,
+    roket: m.roket.L.keadaan === 'terbang' || m.roket.R.keadaan === 'terbang',
+    angkat: pegang,
+  };
+  for (const id in el._baris) {
+    const B = el._baris[id];
+    if (B.aktif !== !!aktif[id]) { B.aktif = !!aktif[id]; B.r.classList.toggle('aktif', B.aktif); }
+  }
+  const R = el._baris.roket;
+  if (R) {
+    const isi = kam && k && k.gestur ? Math.max(k.gestur.isiL || 0, k.gestur.isiR || 0) : (roketSiap ? 1 : 0);
+    lebar(R.isi, roketSiap ? isi : 0);
+    if (R.siap !== roketSiap) { R.siap = roketSiap; R.r.classList.toggle('siap', roketSiap); }
+  }
+  const A = el._baris.angkat;
+  if (A) teks(A.sub, pegang ? (kam ? 'buka tangan = LEMPAR' : 'tekan lagi = LEMPAR') : (kam ? 'kepalkan di dekat mobil' : ''));
+  const G = el._baris.gerak;
+  if (G && kam) teks(G.sub, aktif.gerak ? [g.x > 0.15 && 'KANAN', g.x < -0.15 && 'KIRI', g.z > 0.15 && 'MAJU', g.z < -0.15 && 'MUNDUR'].filter(Boolean).join(' + ') : 'geser badan, maju/mundur');
+}
+function gantiPanduan() {
+  prog.panduan = !prog.panduan; simpanProg();
+  bangunPanduan();
+  toast(prog.panduan ? 'Panduan ditampilkan' : 'Panduan disembunyikan (tekan P untuk menampilkan)', 1.6);
 }
 
 function hudMecha(p, m) {
@@ -713,6 +819,8 @@ function hudUpdate() {
   if (L.jenis === 'versus') {
     hudMecha('p2', mechas[1]);
     teks('hud-ronde', `RONDE ${VS.ronde} · ${VS.skor[0]} - ${VS.skor[1]} · ${Math.ceil(L.waktu)}s`);
+  } else if (L.jenis === 'latihan') {
+    latihan?.tulis();
   } else {
     teks('hud-kota-n', Math.round(L.kota * 100) + '%');
     lebar('hud-kota-bar', L.kota);
@@ -722,9 +830,10 @@ function hudUpdate() {
     const hb = $('hud-bos');
     if (hb._v !== !!bos) { hb._v = !!bos; hb.classList.toggle('hidden', !bos); }
     if (bos) { teks('hud-bos-nama', bos.def.nama); lebar('hud-bos-hp', bos.hp / bos.hpMaks); }
-    teks('hud-tips', L.tipsT > 0 ? spec.tips : '');
+    teks('hud-tips', L.tipsT > 0 ? tipsLevel() : '');
   }
   teks('hud-hitung', L.fase === 'siap' ? (L.t > 0.6 ? String(Math.ceil(L.t - 0.6)) : 'MULAI!') : '');
+  updatePanduan();
 }
 
 // ------------------------------------------------------------------ hasil
@@ -850,7 +959,7 @@ function foto() {
 }
 
 // ------------------------------------------------------------------ menu, garasi, layar
-const LAYAR = ['menu', 'levels', 'vmenu', 'garasi', 'hud', 'hasil', 'replay'];
+const LAYAR = ['menu', 'levels', 'vmenu', 'garasi', 'cara', 'hud', 'hasil', 'replay'];
 function tampil(nama) {
   for (const l of LAYAR) $(l).classList.toggle('hidden', l !== nama);
   $('pip').classList.toggle('hidden', !pelacak.aktif || nama === 'replay');
@@ -958,29 +1067,62 @@ function isiGarasi() {
 
 function ulang() {
   if (mode === 'replay') selesaiReplay();
-  if (VS) mulaiVersus(VS.cpu);
+  if (L && L.jenis === 'latihan') mulaiLatihan();
+  else if (VS) mulaiVersus(VS.cpu);
   else if (idxLevel >= 0) mulaiLevel(idxLevel);
 }
 
-async function tombolKamera() {
+// pilih kendali: kamera (gerak badan) atau keyboard. Mengembalikan true kalau kamera menyala.
+async function aturKamera(nyala) {
   suara.start();
-  const b = $('b-kamera');
-  if (pelacak.aktif) {
-    pelacak.matikan();
-    b.textContent = 'KAMERA: MATI'; b.classList.remove('on');
-    tampil(mode === 'main' ? 'hud' : mode);
-    return;
+  const bK = $('b-kamera'), bB = $('b-keyboard');
+  if (!nyala) {
+    if (pelacak.aktif) pelacak.matikan();
+  } else if (!pelacak.aktif) {
+    bK.disabled = true; bB.disabled = true;
+    try {
+      await pelacak.nyalakan(msg => toast(msg, 4));
+      toast('Kamera menyala! Berdiri 2-3 langkah dari kamera sampai kepala dan pinggang terlihat.', 3.5);
+    } catch (e) {
+      toast('Kamera gagal: ' + (e && e.message ? e.message : e) + '. Pakai keyboard dulu.', 4.5);
+    }
+    bK.disabled = false; bB.disabled = false;
   }
-  b.disabled = true;
-  try {
-    await pelacak.nyalakan(msg => toast(msg, 4));
-    b.textContent = 'KAMERA: NYALA'; b.classList.add('on');
-    toast('Kamera menyala! Mundur sampai bahu & lengan terlihat.', 3);
-  } catch (e) {
-    toast('Kamera gagal: ' + (e && e.message ? e.message : e), 4);
-  }
-  b.disabled = false;
+  labelMenu();
   tampil(mode === 'main' ? 'hud' : (LAYAR.includes(mode) ? mode : 'menu'));
+  return pelacak.aktif;
+}
+function tombolKamera() { return aturKamera(!pelacak.aktif); }
+
+function labelMenu() {
+  const kam = pelacak.aktif;
+  $('b-kamera').classList.toggle('on', kam);
+  $('b-keyboard').classList.toggle('on', !kam);
+  $('lencana-latihan').classList.toggle('hidden', !!prog.latihan);
+  $('petunjuk-menu').innerHTML = kam
+    ? '<b>Kamera menyala.</b> Berdiri 2-3 langkah dari kamera sampai kepala dan pinggang terlihat di kotak kanan bawah.'
+    : (prog.latihan ? '<b>Keyboard:</b> WASD gerak, J/K tinju, L sinar, I perisai, U roket, G angkat. Semua gerakan ada di <b>CARA MAIN</b>.'
+      : 'Baru pertama kali? Coba <b>LATIHAN</b> dulu, atau lihat semua gerakan di <b>CARA MAIN</b>.');
+}
+
+// ------------------------------------------------------------------ layar CARA MAIN (kartu bergambar)
+function bukaCara() {
+  if (pelacak.aktif) tabCara = 'kamera';
+  isiCara();
+  mode = 'cara';
+  tampil('cara');
+}
+function isiCara() {
+  $('tab-kamera').classList.toggle('on', tabCara === 'kamera');
+  $('tab-keyboard').classList.toggle('on', tabCara === 'keyboard');
+  $('kartu-cara').innerHTML = tabCara === 'kamera'
+    ? KARTU_KAMERA.map(k => `<div class="kartu-cara">${pikto(k.ikon)}<div class="kc-judul">${k.judul}</div><div class="kc-teks">${k.teks}</div></div>`).join('')
+    : KARTU_KEYBOARD.map(k => k.daftar
+      ? `<div class="kartu-cara kb"><div class="kc-judul">${k.judul}</div><div class="kc-daftar">${k.daftar.map(([t, a]) => tombolHTML([t]) + `<span>${a}</span>`).join('')}</div></div>`
+      : `<div class="kartu-cara kb"><div class="kc-tombol">${tombolHTML(k.p1, k.tahan)}</div>`
+        + (k.p2 ? `<div class="kc-p2">P2 ${tombolHTML(k.p2)}</div>` : '')
+        + `<div class="kc-judul">${k.judul}</div><div class="kc-teks">${k.teks}</div></div>`).join('');
+  $('tujuan-cara').innerHTML = TUJUAN.map(([a, b]) => `<div><b>${a}</b> ${b}</div>`).join('');
 }
 
 function pasangTombol() {
@@ -988,7 +1130,15 @@ function pasangTombol() {
   klik('b-kampanye', bukaLevels);
   klik('b-versus', () => { mode = 'vmenu'; tampil('vmenu'); });
   klik('b-garasi', bukaGarasi);
-  $('b-kamera').addEventListener('click', tombolKamera);
+  klik('b-latihan', mulaiLatihan);
+  klik('b-cara', bukaCara);
+  klik('tab-kamera', () => { tabCara = 'kamera'; isiCara(); });
+  klik('tab-keyboard', () => { tabCara = 'keyboard'; isiCara(); });
+  klik('b-cara-latihan', mulaiLatihan);
+  klik('b-cara-kembali', keMenu);
+  klik('b-panduan', gantiPanduan);
+  $('b-kamera').addEventListener('click', () => aturKamera(true));
+  $('b-keyboard').addEventListener('click', () => { suara.main('klik'); aturKamera(false); });
   klik('b-suara', () => { prog.suara = !prog.suara; suara.setOn(prog.suara); suara.on = prog.suara; simpanProg(); labelSuara(); });
   klik('b-musik', () => { prog.musik = !prog.musik; suara.setMusik(prog.musik); suara.musikOn = prog.musik; simpanProg(); labelSuara(); });
   klik('b-levels-kembali', keMenu);
@@ -1008,6 +1158,7 @@ function pasangTombol() {
   $('b-foto').addEventListener('click', foto);
   $('b-foto2').addEventListener('click', foto);
   labelSuara();
+  labelMenu();
 }
 function labelSuara() {
   $('b-suara').textContent = 'SUARA: ' + (prog.suara ? 'NYALA' : 'MATI');
@@ -1033,7 +1184,8 @@ addEventListener('keydown', (e) => {
       if (aksi) p.tTerakhir = tGlobal;
     }
   }
-  if (e.code === 'KeyF' && mode !== 'muat') foto();
+  if (e.code === 'KeyP' && mode === 'main') gantiPanduan();
+  else if (e.code === 'KeyF' && mode !== 'muat') foto();
   else if (e.code === 'Escape' && mode !== 'menu' && mode !== 'muat') keMenu();
   else if (e.code === 'Enter' && (mode === 'main' || mode === 'hasil' || mode === 'replay')) ulang();
 });
@@ -1051,6 +1203,7 @@ function frame() {
   if (toastT > 0 && (toastT -= dtN) <= 0) $('toast').classList.remove('show');
   if (pesanT > 0 && (pesanT -= dtN) <= 0) $('hud-pesan').textContent = '';
   if (pelacak.aktif) pelacak.update(app.mode === 'versus' && VS && !VS.cpu ? 2 : 1);
+  peringatanKamera();
   let fokus = V(0, 0, 10);
   let skalaFx = 1;
 
@@ -1079,7 +1232,7 @@ function frame() {
   } else if (mode === 'hasil' && mechas.length) {
     kameraHasil(dtN);
     fokus = mechas[0].pos;
-  } else if (mode === 'menu' || mode === 'levels' || mode === 'vmenu' || mode === 'garasi') {
+  } else if (mode === 'menu' || mode === 'levels' || mode === 'vmenu' || mode === 'garasi' || mode === 'cara') {
     updatePamer(dtN);
     kameraMenu(dtN, mode === 'garasi');
     fokus = V(0, 0, 4);
@@ -1090,6 +1243,17 @@ function frame() {
   fx.update(dtN * skalaFx);
   env.update(fokus, tGlobal, dtN * skalaFx, camera);
   composer.render();
+}
+
+// peringatan posisi badan terhadap kamera (di atas kotak kamera)
+function peringatanKamera() {
+  const per = (pelacak.aktif || ujiPose) && mode !== 'replay' && mode !== 'muat' ? pelacak.peringatan : [];
+  const t = per.map(p => p.teks).join('\n');
+  const el = $('peringatan');
+  if (el._t === t) return;
+  el._t = t; el.textContent = t;
+  el.classList.toggle('hidden', !t);
+  $('pip').classList.toggle('awas', !!t);
 }
 
 // petir di cuaca badai: guruh menyusul kilatan
@@ -1120,6 +1284,7 @@ window.mecha = {
   get perekam() { return perekam; }, get pemutar() { return pemutar; }, get skalaWaktu() { return skalaWaktu; },
   pelacak, app, prog, LEVELS, paksa: null, get kb() { return kb; }, get otak() { return otak; },
   level(i) { mulaiLevel(i); }, versus(cpu = 2) { mulaiVersus(cpu); }, menu() { keMenu(); }, garasi() { keMenu(); bukaGarasi(); },
+  latihan() { mulaiLatihan(); }, get lt() { return latihan; }, cara() { keMenu(); bukaCara(); }, get kTerakhir() { return kTerakhir; },
   levels() { bukaLevels(); },
   hasil() { tampilHasil(); }, replay() { mulaiReplay(); }, selesaiReplay, foto, ulang, integritasKota,
   // jalankan simulasi secepatnya (tanpa menunggu frame); fn(t) dipanggil tiap langkah (mis. untuk pose sintetis)

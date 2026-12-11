@@ -15,6 +15,8 @@ export const JENIS = {
   raksasa: { nama: 'PENGHANCUR RAKSASA', hp: 36, r: 3.6, laju: 2.7, pegang: false },
   kepiting: { nama: 'KEPITING BAJA', hp: 150, r: 6.2, laju: 2.6, bos: true },
   raja: { nama: 'RAJA BESI', hp: 260, r: 6.8, laju: 2.2, bos: true },
+  // boneka latihan: diam, tidak pernah hancur, bisa diminta menembak pelan (latihan perisai)
+  boneka: { nama: 'BONEKA LATIHAN', hp: 1000, r: 2.2, laju: 0, pegang: false, latihan: true },
 };
 
 function bahan(warnaBadan = 0x434956, glow = 0xff3355) {
@@ -152,6 +154,21 @@ function buatModel(jenis, M) {
       m(lutut, kotak(2.2, 1.8, 2.8, 0.5), M.gelap, V(0, -0.8, 0.3));
       P.kaki.push({ paha, lutut });
     }
+  } else if (jenis === 'boneka') {
+    // tiang + badan empuk bergaris sasaran, berporos di tanah supaya bisa bergoyang saat dipukul
+    P.tubuh = J(root, V());
+    const putih = new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.8 });
+    const merah = new THREE.MeshStandardMaterial({ color: 0xe8423a, roughness: 0.7 });
+    m(root, new THREE.CylinderGeometry(1.7, 2.0, 0.6, 20), M.gelap, V(0, 0.3, 0));
+    m(P.tubuh, new THREE.CylinderGeometry(0.35, 0.35, 2.2, 10), M.badan, V(0, 1.4, 0));
+    m(P.tubuh, new THREE.CapsuleGeometry(1.45, 2.4, 6, 16), putih, V(0, 3.9, 0));
+    for (const [y, rr, mat] of [[3.9, 1.0, merah], [3.9, 0.62, putih], [3.9, 0.28, merah]]) {
+      m(P.tubuh, new THREE.CircleGeometry(rr, 24), mat, V(0, y, 1.47));
+    }
+    m(P.tubuh, new THREE.SphereGeometry(1.0, 18, 14), putih, V(0, 6.6, 0));
+    P.mata = m(P.tubuh, kotak(1.1, 0.22, 0.1, 0.05), M.glow, V(0, 6.75, 0.92));
+    for (const sx of [1, -1]) m(P.tubuh, kotak(1.4, 0.5, 0.5, 0.2), M.badan, V(sx * 1.9, 4.6, 0), [0, 0, sx * 0.4]);
+    P.goyang = { x: 0, z: 0, vx: 0, vz: 0 };
   }
   root.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
   return { root, P };
@@ -184,7 +201,7 @@ export class Pasukan {
 
   spawn(jenis, pos, o = {}) {
     const def = JENIS[jenis];
-    const M = jenis === 'raja' ? bahan(0x3b3f4c, 0xff2a2a) : jenis === 'kepiting' ? bahan(0x7a3b2e, 0x66f0ff) : bahan(jenis === 'raksasa' ? 0x2f3540 : 0x434956);
+    const M = jenis === 'raja' ? bahan(0x3b3f4c, 0xff2a2a) : jenis === 'kepiting' ? bahan(0x7a3b2e, 0x66f0ff) : jenis === 'boneka' ? bahan(0x8a7a5c, 0x4fe3ff) : bahan(jenis === 'raksasa' ? 0x2f3540 : 0x434956);
     if (jenis === 'kepiting') M.aksen.color.set(0xd06a3a);
     if (jenis === 'raja') M.aksen.color.set(0x8a1f2a);
     const { root, P } = buatModel(jenis, M);
@@ -222,7 +239,7 @@ export class Pasukan {
   }
 
   pusat(mu, out = V()) {
-    const h = { drone: 0, laba: 1.8, penghancur: 3.2, raksasa: 3.2, kepiting: 3.4, raja: 8 }[mu.jenis] * mu.skala;
+    const h = { drone: 0, laba: 1.8, penghancur: 3.2, raksasa: 3.2, kepiting: 3.4, raja: 8, boneka: 3.9 }[mu.jenis] * mu.skala;
     return out.copy(mu.pos).setY(mu.def.terbang ? mu.pos.y : mu.pos.y + h);
   }
 
@@ -239,6 +256,7 @@ export class Pasukan {
       this.app.suara?.main(mu.def.bos ? 'pukulBesi' : 'pukul');
     }
     this.app.onMusuhKena?.(mu, dmg, jenis);
+    if (mu.def.latihan) mu.hp = mu.hpMaks;
     if (mu.hp <= 0) this.matikan(mu, sumber);
   }
 
@@ -366,7 +384,7 @@ export class Pasukan {
   tembak(jenis, dari, ke, o = {}) {
     const p = { jenis, pos: dari.clone(), vel: V(), r: 0.55, dmg: 4, pemilik: 'musuh', umur: 0, sasaran: o.sasaran || null, keGedung: !!o.keGedung };
     if (jenis === 'peluru') {
-      p.vel = ke.clone().sub(dari).normalize().multiplyScalar(30); p.r = 0.5; p.dmg = 4;
+      p.vel = ke.clone().sub(dari).normalize().multiplyScalar(o.laju || 30); p.r = 0.5; p.dmg = 4;
       p.mesh = new THREE.Mesh(GEO_PELURU, this.matPeluru.musuh);
     } else if (jenis === 'meriam' || jenis === 'gelembung') {
       const T = o.waktu || 1.6, g = 18;
@@ -406,6 +424,7 @@ export class Pasukan {
       else if (mu.jenis === 'penghancur' || mu.jenis === 'raksasa') this.otakPenghancur(mu, dt, mecha);
       else if (mu.jenis === 'kepiting') this.otakKepiting(mu, dt, mecha);
       else if (mu.jenis === 'raja') this.otakRaja(mu, dt, mecha);
+      else if (mu.jenis === 'boneka') this.otakBoneka(mu, dt, mecha);
       mu.root.position.copy(mu.pos);
       mu.root.rotation.y += angDiff(mu.root.rotation.y, mu.yaw) * Math.min(1, dt * (mu.def.bos ? 2 : 5));
     }
@@ -586,6 +605,29 @@ export class Pasukan {
     } else {
       for (const l of lg) { l.bahu.rotation.x = Math.sin(mu.fase + (l.sx > 0 ? Math.PI : 0)) * 0.4 * Math.min(1, kec / 2); l.siku.rotation.x = -0.3; }
     }
+  }
+
+  // ---------------- BONEKA LATIHAN: diam di tempat, bergoyang saat dipukul, menembak pelan kalau mu.menembak
+  otakBoneka(mu, dt, mecha) {
+    const g = mu.P.goyang;
+    // dorongan pukulan → goyangan pegas (posisi tetap)
+    const a = -mu.root.rotation.y, ca = Math.cos(a), sa = Math.sin(a);
+    g.vx += (mu.vel.x * ca + mu.vel.z * sa) * 0.06; g.vz += (-mu.vel.x * sa + mu.vel.z * ca) * 0.06;
+    mu.vel.set(0, 0, 0);
+    g.vx += (-g.x * 40 - g.vx * 5) * dt; g.vz += (-g.z * 40 - g.vz * 5) * dt;
+    g.x = clamp(g.x + g.vx * dt, -0.6, 0.6); g.z = clamp(g.z + g.vz * dt, -0.6, 0.6);
+    mu.P.tubuh.rotation.set(g.z, 0, -g.x);
+    if (mu.rumah) mu.pos.copy(mu.rumah); else mu.rumah = mu.pos.clone();
+    mu.yaw = Math.atan2(mecha.pos.x - mu.pos.x, mecha.pos.z - mu.pos.z);
+    if (mu.menembak) {
+      mu.cd -= dt;
+      mu.M.glow.emissiveIntensity = mu.cd < 0.7 ? 2.6 + (0.7 - mu.cd) * 9 : 2.6;   // mata menyala = mau menembak
+      if (mu.cd <= 0) {
+        mu.cd = 2.6;
+        const dari = mu.P.mata.getWorldPosition(V()).add(V(0, 0.2, 0));
+        this.tembak('peluru', dari, mecha.pusatDada(), { laju: 15 });
+      }
+    } else mu.M.glow.emissiveIntensity = 2.6;
   }
 
   // ---------------- BOS: KEPITING BAJA

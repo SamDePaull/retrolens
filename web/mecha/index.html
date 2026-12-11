@@ -29,19 +29,36 @@
     <div class="tombol-besar">
       <button id="b-kampanye" class="btn besar">KAMPANYE</button>
       <button id="b-versus" class="btn besar biru">VERSUS</button>
+      <button id="b-latihan" class="btn besar hijau">LATIHAN<span id="lencana-latihan" class="lencana">MULAI DI SINI</span></button>
       <button id="b-garasi" class="btn besar ungu">GARASI</button>
     </div>
     <div class="baris">
-      <button id="b-kamera" class="btn kecil">KAMERA: MATI</button>
+      <span class="label-baris">KENDALI:</span>
+      <div class="segmen">
+        <button id="b-keyboard" class="btn on">KEYBOARD</button>
+        <button id="b-kamera" class="btn">KAMERA (GERAK BADAN)</button>
+      </div>
+    </div>
+    <div class="baris">
+      <button id="b-cara" class="btn kecil kuning">CARA MAIN</button>
       <button id="b-suara" class="btn kecil">SUARA: NYALA</button>
       <button id="b-musik" class="btn kecil">MUSIK: NYALA</button>
     </div>
-    <div class="cara">
-      <b>Dengan kamera:</b> berdiri atau duduk menghadap kamera. Lenganmu = lengan mecha, ayunkan untuk <b>meninju</b>.
-      Geser badan ke kiri/kanan untuk melangkah, condong ke depan/belakang untuk maju/mundur. Kalau kakimu terlihat, mecha bisa <b>menendang</b>.<br>
-      <b>Jurus:</b> dua telapak didorong ke depan = <b>SINAR</b>, silangkan lengan di depan dada = <b>PERISAI</b>,
-      tarik kepalan ke samping dada lalu tinju = <b>TINJU ROKET</b>, kepalkan tangan di dekat mobil/musuh = <b>ANGKAT</b>, buka tangan = <b>LEMPAR</b>.<br>
-      <b>Keyboard:</b> A/D/W/S melangkah, J/K tinju kiri/kanan, L sinar (tahan), I perisai (tahan), U tinju roket, G angkat/lempar, F foto, Esc menu.
+    <div class="petunjuk" id="petunjuk-menu"></div>
+  </section>
+
+  <!-- CARA MAIN -->
+  <section id="cara" class="layar hidden">
+    <div class="judul kecil">CARA MAIN</div>
+    <div class="tab">
+      <button id="tab-kamera" class="btn on">DENGAN KAMERA</button>
+      <button id="tab-keyboard" class="btn">DENGAN KEYBOARD</button>
+    </div>
+    <div id="kartu-cara"></div>
+    <div id="tujuan-cara"></div>
+    <div class="baris">
+      <button id="b-cara-latihan" class="btn besar hijau">LATIHAN SEKARANG</button>
+      <button id="b-cara-kembali" class="btn kecil">KEMBALI</button>
     </div>
   </section>
 
@@ -110,13 +127,17 @@
     <div id="hud-pesan"></div>
     <div id="hud-hitung"></div>
     <div id="hud-tips"></div>
+    <div id="panduan" class="hidden"></div>
+    <div id="latihan" class="hidden"></div>
     <div id="hud-kiri">
+      <button id="b-panduan" class="btn kecil">PANDUAN (P)</button>
       <button id="b-ulang" class="btn kecil">ULANG (Enter)</button>
       <button id="b-keluar" class="btn kecil">MENU (Esc)</button>
       <button id="b-foto" class="btn kecil">FOTO (F)</button>
     </div>
   </section>
   <canvas id="pip" width="320" height="240" class="hidden"></canvas>
+  <div id="peringatan" class="hidden"></div>
 
   <!-- HASIL -->
   <section id="hasil" class="layar hidden">

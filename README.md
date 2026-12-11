@@ -287,14 +287,16 @@ Pertama kali butuh internet untuk mengunduh three.js, Rapier & MediaPipe; kamera
 Jadi robot raksasa yang meniru gerak badanmu lewat kamera. Lindungi kota dari robot jahat dan monster besi di 8 level KAMPANYE (siang, senja, malam neon, badai, dengan 2 bos), atau adu tinju di mode VERSUS (2 pemain di depan satu kamera, atau lawan CPU mudah/sedang/sulit, 3 ronde). Fisika 3D penuh (three.js + Rapier): gedung runtuh per balok, mobil dan bangkai robot bisa diangkat lalu dilempar, ada gerak lambat saat gedung runtuh dan bos kalah.
 
 ```bash
-./retrolens.sh web        # lalu buka http://localhost:8765/web/mecha/ di browser
+./retrolens.sh web mecha    # atau ./retrolens.sh web lalu pilih 3; alamatnya http://localhost:8765/web/mecha/
 ```
 
 | Tahap | Cara |
 |---|---|
-| Gerak dengan badan | Nyalakan KAMERA di menu utama dan berdiri sampai badan atas terlihat (kaki ikut terbaca kalau tampak, bisa menendang). Lengan mecha meniru lenganmu, **pukul** = tinju. **Geser badan** ke kiri/kanan = melangkah ke samping, **condong ke depan/belakang** = maju/mundur. Di VERSUS 2 PEMAIN, orang yang berdiri di kiri jadi P1 |
+| Baru mulai | Tekan **LATIHAN** di menu (berlencana MULAI DI SINI). Boneka latihan mengajari gerakan satu per satu dan menunggu sampai kamu berhasil: posisi badan, tinju, geser kiri/kanan, maju/mundur, sinar, perisai, tinju roket, angkat, lempar. Bisa dengan kamera atau keyboard, dan tiap langkah boleh DILEWATI. **CARA MAIN** menampilkan semua gerakan dalam kartu bergambar (tab DENGAN KAMERA dan DENGAN KEYBOARD) |
+| Gerak dengan badan | Pilih KENDALI: **KAMERA (GERAK BADAN)** di menu, lalu berdiri 2-3 langkah dari kamera sampai kepala dan pinggang terlihat (kaki ikut terbaca kalau tampak, bisa menendang). Lengan mecha meniru lenganmu, **pukul** = tinju. **Geser badan** ke kiri/kanan = melangkah ke samping, **melangkah mendekati kamera** = maju, **menjauh** = mundur. Di VERSUS 2 PEMAIN, orang yang berdiri di kiri jadi P1 |
+| Petunjuk saat main | Panduan kontrol di kiri layar menyala sesuai gerakan yang sedang terbaca (roket menampilkan isi dan tanda SIAP); tekan **P** untuk menyembunyikan atau menampilkan. Kalau posisi kurang pas, muncul peringatan merah di atas kotak kamera: terlalu dekat atau jauh, kepala terpotong, tangan keluar layar, geser ke tengah, atau ruangan terlalu gelap. Tips tiap level menyesuaikan kamera atau keyboard |
 | Jurus gestur | **Dua telapak terbuka didorong ke depan** = SINAR, **lengan bersilang di depan dada** = PERISAI (memantulkan peluru), **tarik kepalan ke samping dada, tahan, lalu tinju** = TINJU ROKET, **kepal di dekat mobil/robot kecil** = angkat, **buka tangan** = lempar |
-| Keyboard | P1: A/D/W/S gerak, J/K tinju, L sinar, I perisai, U roket, G angkat/lempar. P2 (versus): panah, N/M, V, B, H, Y. F foto, Enter ulang, Esc menu. Tinju dan roket dari keyboard otomatis membidik musuh terdekat |
+| Keyboard | P1: A/D/W/S gerak, J/K tinju, L sinar, I perisai, U roket, G angkat/lempar. P2 (versus): panah, N/M, V, B, H, Y. F foto, P panduan, Enter ulang, Esc menu. Tinju dan roket dari keyboard otomatis membidik musuh terdekat |
 | Kampanye | Habisi semua gelombang musuh sebelum kota tinggal di bawah 45%. Bintang 1 = menang, bintang 2 dan 3 = kota tetap utuh. Mecha diperbaiki sedikit di antara gelombang dan sebelum bos |
 | Garasi & hasil | Pilih mecha (GARUDA seimbang, BANTENG berat, KILAT gesit) dan 6 warna. Setelah level: PUTAR ULANG 10 detik terakhir dengan kamera sinematik, FOTO (F) dengan watermark |
 

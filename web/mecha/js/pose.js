@@ -198,6 +198,9 @@ export class Pelacak {
     this.lastVT = -1; this.lastT = performance.now();
     this.nPemain = 1;
     this.pesan = '';
+    this.peringatan = [];          // [{ i, kode, teks }] yang sudah stabil (lihat periksa)
+    this.jedaPer = [{ kode: null, t: 0, tampil: null }, { kode: null, t: 0, tampil: null }];
+    this.gelap = false; this.terang = 1; this.nFrame = 0;
   }
 
   async nyalakan(onMsg) {
@@ -228,6 +231,8 @@ export class Pelacak {
     if (s) s.getTracks().forEach(t => t.stop());
     this.video.srcObject = null;
     for (const p of this.pemain) { p.hilang = 99; p.kosong(); }
+    this.peringatan = []; this.gelap = false;
+    for (const j of this.jedaPer) { j.kode = null; j.t = 0; j.tampil = null; }
     this.g.clearRect(0, 0, this.cv.width, this.cv.height);
   }
 
@@ -238,6 +243,7 @@ export class Pelacak {
     const vt = this.video.currentTime;
     if (vt !== this.lastVT) {
       this.lastVT = vt;
+      if (this.nFrame++ % 15 === 0) this.ukurTerang();
       const now = performance.now();
       const rP = this.pose.detectForVideo(this.video, now);
       const rH = this.hand.detectForVideo(this.video, now + 0.01);
@@ -295,7 +301,45 @@ export class Pelacak {
       if (slot[i]) this.pemain[i].proses(slot[i], poseTangan[i], t, dt, asp); else this.pemain[i].kosong();
     }
     this.slot = slot;
+    this.periksa(slot, nPemain, dt);
     return this.pemain.map(p => p.k);
+  }
+
+  // kecerahan rata-rata video (0..1) dari kanvas kecil; dengan histeresis supaya tidak berkedip
+  ukurTerang() {
+    try {
+      const c = this.cvTerang || (this.cvTerang = Object.assign(document.createElement('canvas'), { width: 32, height: 18 }));
+      const g = this.gTerang || (this.gTerang = c.getContext('2d', { willReadFrequently: true }));
+      g.drawImage(this.video, 0, 0, 32, 18);
+      const d = g.getImageData(0, 0, 32, 18).data;
+      let jml = 0;
+      for (let i = 0; i < d.length; i += 4) jml += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+      this.terang = jml / (d.length / 4) / 255;
+      this.gelap = this.gelap ? this.terang < 0.2 : this.terang < 0.14;
+    } catch (e) { /* video belum siap */ }
+  }
+
+  // peringatan posisi badan terhadap kamera, per pemain. Hasil di this.peringatan (sudah diberi jeda).
+  periksa(slot, nPemain, dt) {
+    const hasil = [];
+    for (let i = 0; i < 2; i++) {
+      const st = this.jedaPer[i];
+      let kode = null;
+      if (i < nPemain) {
+        const o = slot[i];
+        if (this.gelap) kode = 'gelap';
+        else if (!o) kode = 'hilang';
+        else kode = kodePosisi(o, this.pemain[i].pusat, nPemain);
+      }
+      if (kode !== st.kode) { st.kode = kode; st.t = 0; } else st.t += dt;
+      const tunggu = kode === null ? 0.35 : kode === 'tangan' ? 1.2 : kode === 'hilang' ? 0.8 : 0.5;
+      if (st.t >= tunggu) st.tampil = kode;
+      if (st.tampil) hasil.push({ i, kode: st.tampil, teks: (nPemain > 1 ? `P${i + 1}: ` : '') + TEKS_PERINGATAN[st.tampil] });
+    }
+    // gelap berlaku untuk seluruh gambar: cukup tampil sekali
+    if (hasil.length > 1 && hasil.every(h => h.kode === 'gelap')) { hasil.length = 1; hasil[0].teks = TEKS_PERINGATAN.gelap; }
+    this.peringatan = hasil;
+    return hasil;
   }
 
   mulaiKalibrasi() { for (const p of this.pemain) p.mulaiKalibrasi(); }
@@ -351,6 +395,31 @@ export class Pelacak {
       g.fillText(this.pesan, W / 2, H - 9);
     }
   }
+}
+
+export const TEKS_PERINGATAN = {
+  hilang: 'Badan belum terlihat. Berdiri di depan kamera.',
+  dekat: 'Terlalu dekat. Mundur sampai pinggang terlihat.',
+  kepala: 'Kepala terpotong. Mundur sedikit atau arahkan kamera lebih ke atas.',
+  jauh: 'Terlalu jauh. Maju sedikit.',
+  tengah: 'Geser ke tengah layar.',
+  tangan: 'Tangan keluar layar. Mundur sedikit.',
+  gelap: 'Terlalu gelap. Nyalakan lampu atau hadap ke cahaya.',
+};
+
+// kode masalah posisi untuk satu orang (null = posisi baik). lebar = lebar bahu dalam satuan tinggi gambar.
+export function kodePosisi(o, pusat, nPemain = 1) {
+  const im = o.img, v = i => o.vis[i] ?? im[i].v ?? 1;
+  const lebar = pusat ? pusat.lebar : Math.abs(im[11].x - im[12].x) * 16 / 9;
+  const pinggul = Math.min(v(23), v(24)) > 0.5 && im[23].y < 0.98 && im[24].y < 0.98;
+  const cx = (im[11].x + im[12].x) / 2;
+  const keluar = s => { const n = TITIK['pg' + s], w = im[n]; return v(n) < 0.3 || w.x < 0.01 || w.x > 0.99 || w.y < 0.01 || w.y > 0.99; };
+  if (lebar > 0.45 || (!pinggul && lebar > 0.3)) return 'dekat';
+  if (im[0].y < 0.03 || v(0) < 0.3) return 'kepala';
+  if (lebar < 0.1) return 'jauh';
+  if (nPemain === 1 && (cx < 0.18 || cx > 0.82)) return 'tengah';
+  if (keluar('L') || keluar('R')) return 'tangan';
+  return null;
 }
 
 // MediaPipe (x kanan gambar, y bawah, z menjauh dari kamera) → bingkai mecha (X = kiri pemain, Y atas, Z ke kamera)
