@@ -207,8 +207,15 @@ def kotak(img, x0, y0, x1, y1, warna, alpha=0.8, r=12, garis=None, tebal=2):
         cv2.circle(m, (cx, cy), r, 255, -1, A)
     m = m[Y0 - y0:Y1 - y0, X0 - x0:X1 - x0]
     roi = img[Y0:Y1, X0:X1]
-    a = (m.astype(np.float32) * (alpha / 255))[..., None]
-    roi[:] = (roi * (1 - a) + np.array(warna, np.float32) * a).astype(np.uint8)
+    # Badan kotak alpha-nya rata -> addWeighted (cepat). Hanya piksel anti-alias di lengkung sudut yang dicampur
+    # per piksel; dulu seluruh kotak dihitung float dan memakan ~3 ms per kotak besar.
+    ys, xs = np.nonzero(cv2.inRange(m, 1, 254))
+    tepi = roi[ys, xs].astype(np.float32)
+    rata = cv2.addWeighted(roi, 1 - alpha, np.full_like(roi, warna), alpha, 0)
+    cv2.copyTo(rata, cv2.inRange(m, 255, 255), roi)
+    if len(ys):
+        a = (m[ys, xs].astype(np.float32) * (alpha / 255))[:, None]
+        roi[ys, xs] = (tepi * (1 - a) + np.array(warna, np.float32) * a).astype(np.uint8)
     if garis is not None:
         cv2.line(img, (x0 + r, y0), (x1 - r, y0), garis, tebal, A)
         cv2.line(img, (x0 + r, y1 - 1), (x1 - r, y1 - 1), garis, tebal, A)
