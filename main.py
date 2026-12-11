@@ -38,6 +38,7 @@ import piano
 import poke
 import raja
 import tinju
+import tumpuk
 
 # =====================================================================
 # PENGATURAN - ubah nilai di sini sesuai selera
@@ -169,8 +170,9 @@ games.GAME_CLASSES["DRONE"] = drone.Drone
 games.GAME_CLASSES["KUCING"] = kucing.Kucing
 games.GAME_CLASSES["BOM"] = bom.Bom
 games.GAME_CLASSES["KABUR"] = kabur.Kabur
+games.GAME_CLASSES["TUMPUK"] = tumpuk.Tumpuk
 games.GAME_CLASSES["RAJA"] = raja.Raja
-GAMES = list(games.GAME_CLASSES)  # POTONG, RITME, SUIT, GAMBAR, MAKAN, PISTOL, HITUNG, KETAPEL, MENARA, HOCKEY, TINJU, PIANO, EKSPRESI, PAHLAWAN, LAP, GURITA, DRONE, KUCING, BOM, KABUR, RAJA
+GAMES = list(games.GAME_CLASSES)  # POTONG, RITME, SUIT, GAMBAR, MAKAN, PISTOL, HITUNG, KETAPEL, MENARA, HOCKEY, TINJU, PIANO, EKSPRESI, PAHLAWAN, LAP, GURITA, DRONE, KUCING, BOM, KABUR, TUMPUK, RAJA
 # Tab DATE: permainan berdua untuk kencan (tampil di menu DATE, bukan di menu GAME)
 DATE_CLASSES = {"BENANG": benang.BenangMerah, "KUIS": kuis.KuisKompak, "HATI": hati.HatiBerdua}
 DATE_GAMES = list(DATE_CLASSES)
