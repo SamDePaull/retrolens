@@ -74,6 +74,7 @@ def _gelap(img, x0, y0, x1, y1, warna, a):
 
 def _teks(img, s, cx, y, sc, warna, tebal=2, kiri=False):
     """Teks bergaris tepi hitam, rata tengah di cx (atau rata kiri kalau kiri=True)."""
+    tebal = max(2, tebal)  # OpenCV 5: teks tebal 1 lebih sempit dari tebal >= 2, garis tepinya jadi bergeser (bayangan ganda)
     tw = cv2.getTextSize(s, cv2.FONT_HERSHEY_SIMPLEX, sc, tebal)[0][0]
     org = (int(cx if kiri else cx - tw / 2), int(y))
     cv2.putText(img, s, org, cv2.FONT_HERSHEY_SIMPLEX, sc, (0, 0, 0), tebal + max(2, int(tebal * 1.2)), cv2.LINE_AA)

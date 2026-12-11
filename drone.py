@@ -98,6 +98,7 @@ def _arah(psi):
 
 
 def _teks(img, s, org, scale, col, thick=1):
+    thick = max(2, thick)  # OpenCV 5: teks tebal 1 lebih sempit dari tebal >= 2, garis tepinya jadi bergeser (bayangan ganda)
     x, y = int(org[0]), int(org[1])
     cv2.putText(img, s, (x + 1, y + 2), cv2.FONT_HERSHEY_SIMPLEX, scale, (20, 20, 20), thick + 3, A_)
     cv2.putText(img, s, (x, y), cv2.FONT_HERSHEY_SIMPLEX, scale, col, thick, A_)
