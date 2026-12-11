@@ -144,6 +144,7 @@ pip install -r requirements.txt   # macOS: cukup ./retrolens.sh on, library baru
 |---|---|
 | `python` / `python3` tidak dikenali | Install ulang Python. Di Windows, centang **Add python.exe to PATH**. |
 | `No matching distribution found for mediapipe` | Versi Python terlalu baru atau terlalu lama. Pakai Python **3.11**, lalu buat ulang folder `venv`. |
+| `ModuleNotFoundError: No module named 'cv2'` (atau `mediapipe`, `numpy`) | Library belum terpasang di Python yang dipakai. Aktifkan venv dulu (Windows: `venv\Scripts\activate`, macOS/Linux: `source venv/bin/activate`; muncul `(venv)` di awal baris), lalu jalankan `python -m pip install -r requirements.txt`. Jangan `pip install cv2`, nama paketnya `opencv-python`. Kalau install gagal, cek versi Python (harus 3.9 sampai 3.12) lalu buat ulang folder `venv`. Di VS Code: Ctrl+Shift+P, **Python: Select Interpreter**, pilih yang ada `venv`. macOS: cukup `./retrolens.sh on`, library diinstall otomatis. |
 | `permission denied: ./retrolens.sh` | Jalankan `chmod +x retrolens.sh` sekali. |
 | Layar hitam / kamera tidak terbuka | Izinkan akses kamera (lihat langkah di atas), tutup aplikasi lain yang memakai kamera, atau coba nomor kamera lain (`python main.py 1`). |
 | Kamera yang terbuka salah | macOS: `./retrolens.sh kamera` untuk melihat semua kamera. Windows: coba `python main.py 0`, `1`, `2`. |
