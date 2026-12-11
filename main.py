@@ -15,6 +15,7 @@ import numpy as np
 
 import benang
 import bom
+import drone
 import efek
 import ekspresi
 import games
@@ -161,8 +162,9 @@ games.GAME_CLASSES["EKSPRESI"] = ekspresi.Ekspresi
 games.GAME_CLASSES["PAHLAWAN"] = pahlawan.PahlawanEnergi
 games.GAME_CLASSES["LAP"] = lap.Lap
 games.GAME_CLASSES["GURITA"] = gurita.Gurita
+games.GAME_CLASSES["DRONE"] = drone.Drone
 games.GAME_CLASSES["BOM"] = bom.Bom
-GAMES = list(games.GAME_CLASSES)  # POTONG, RITME, SUIT, GAMBAR, MAKAN, PISTOL, HITUNG, KETAPEL, MENARA, HOCKEY, TINJU, PIANO, EKSPRESI, PAHLAWAN, LAP, GURITA, BOM
+GAMES = list(games.GAME_CLASSES)  # POTONG, RITME, SUIT, GAMBAR, MAKAN, PISTOL, HITUNG, KETAPEL, MENARA, HOCKEY, TINJU, PIANO, EKSPRESI, PAHLAWAN, LAP, GURITA, DRONE, BOM
 # Tab DATE: permainan berdua untuk kencan (tampil di menu DATE, bukan di menu GAME)
 DATE_CLASSES = {"BENANG": benang.BenangMerah, "KUIS": kuis.KuisKompak, "HATI": hati.HatiBerdua}
 DATE_GAMES = list(DATE_CLASSES)
