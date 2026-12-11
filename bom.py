@@ -1474,6 +1474,6 @@ class Bom(Game):
                              max(2, int(3 * s)), A_)
             T.draw(img, teks[i], cx, y0 + bh - 30 * s, int(26 * s), EMAS if aktif else PUTIH, "judul", center=True)
         msg = "SIAP?" if k < SIAP_DETIK - 1.1 else "MULAI!"
-        T.draw(img, msg, w / 2, h * 0.79, int(80 * s), (0, 255, 255), "judul", glow=(0, 0, 0), center=True)
-        T.draw(img, "Tutup tangan untuk bom berikutnya  |  paling banyak 3 bom", w / 2, h * 0.88, int(24 * s),
+        T.draw(img, msg, w / 2, h * 0.73, int(80 * s), (0, 255, 255), "judul", glow=(0, 0, 0), center=True)
+        T.draw(img, "Tutup tangan untuk bom berikutnya  |  paling banyak 3 bom", w / 2, h * 0.81, int(24 * s),
                (210, 210, 210), glow=(0, 0, 0), center=True)

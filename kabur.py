@@ -927,7 +927,7 @@ class Kabur(games.Game):
         return not any(self._di_karpet((ox + dx * self.w, oy)) for dx in (-0.03, 0, 0.03))
 
     def _di_mulai(self, pt):
-        return abs(pt[0] - 0.5 * self.w) < 0.11 * self.w and abs(pt[1] - 0.775 * self.h) < 0.06 * self.h
+        return abs(pt[0] - 0.5 * self.w) < 0.11 * self.w and abs(pt[1] - 0.715 * self.h) < 0.06 * self.h
 
     # ----------------------------------------------------------- efek
     def _kilau(self, c, n, color=(80, 230, 255)):
@@ -2044,7 +2044,7 @@ class Kabur(games.Game):
             text_center(img, l2, x + cw / 2, y0 + ch * 0.92, 0.46 * s, (230, 230, 230), 1)
             x += cw + gap
         hov = self.cur is not None and self._di_mulai(self.cur)
-        bx0, by0, bx1, by1 = 0.39 * w, 0.715 * h, 0.61 * w, 0.835 * h
+        bx0, by0, bx1, by1 = 0.39 * w, 0.655 * h, 0.61 * w, 0.775 * h  # 17% bawah = teks bantuan main.py
         pulse = 0.5 + 0.5 * math.sin(now * 5)
         blend_rect(img, bx0, by0, bx1, by1, (40, 170, 70) if hov else (40, 120, 60), 0.9)
         cv2.rectangle(img, (int(bx0), int(by0)), (int(bx1), int(by1)), (255, 255, 255) if hov else

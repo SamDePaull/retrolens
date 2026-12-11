@@ -255,7 +255,7 @@ class Drone(Game):
 
     def buttons(self, w, h):
         if self.state == "pilih":
-            return self.center_buttons(["DRONE:BALAPAN", "DRONE:BEBAS"], w, h, 0.7, bw=300, bh=64)
+            return self.center_buttons(["DRONE:BALAPAN", "DRONE:BEBAS"], w, h, 0.65, bw=300, bh=64)
         if self.state == "selesai" and self.now - self.t_state > 0.8:
             return self.center_buttons(["DRONE:MAIN LAGI", "DRONE:GANTI MODE"], w, h, 0.76, bw=290, bh=60)
         return []
@@ -1608,7 +1608,7 @@ class Drone(Game):
         text_center(img, sub, w / 2, h * 0.265, _muat(sub, 0.75 * s, 2, w - 2 * 284 * s), (255, 255, 255), 2)
         self._petunjuk(img, now, w / 2, h * 0.405, s, 58 * s)
         text_center(img, "MIRINGKAN TELAPAK = BELOK   |   NAIK / TURUNKAN TANGAN = NAIK / TURUN   |   KEPAL = REM",
-                    w / 2, h * 0.655, 0.6 * s, (255, 255, 255), 2)
+                    w / 2, h * 0.605, 0.6 * s, (255, 255, 255), 2)
         btn = dict(self.buttons(w, h))
         ket = {"DRONE:BALAPAN": ("20 gerbang, kejar waktu tercepat",
                                  "TERBAIK " + (_waktu2(self.scores.data["drone_balapan"])
