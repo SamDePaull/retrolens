@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MECHA RAKSASA - Retrolens</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+      "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs",
+      "@mediapipe/tasks-vision": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/vision_bundle.mjs"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <!-- MENU UTAMA -->
+  <section id="menu" class="layar">
+    <div class="judul"><span class="a">MECHA</span> <span class="b">RAKSASA</span></div>
+    <div class="sub">Jadilah robot raksasa! Gerakkan badanmu, mecha ikut bergerak.</div>
+    <div class="tombol-besar">
+      <button id="b-kampanye" class="btn besar">KAMPANYE</button>
+      <button id="b-versus" class="btn besar biru">VERSUS</button>
+      <button id="b-garasi" class="btn besar ungu">GARASI</button>
+    </div>
+    <div class="baris">
+      <button id="b-kamera" class="btn kecil">KAMERA: MATI</button>
+      <button id="b-suara" class="btn kecil">SUARA: NYALA</button>
+      <button id="b-musik" class="btn kecil">MUSIK: NYALA</button>
+    </div>
+    <div class="cara">
+      <b>Dengan kamera:</b> berdiri atau duduk menghadap kamera. Lenganmu = lengan mecha, ayunkan untuk <b>meninju</b>.
+      Geser badan ke kiri/kanan untuk melangkah, condong ke depan/belakang untuk maju/mundur. Kalau kakimu terlihat, mecha bisa <b>menendang</b>.<br>
+      <b>Jurus:</b> dua telapak didorong ke depan = <b>SINAR</b>, silangkan lengan di depan dada = <b>PERISAI</b>,
+      tarik kepalan ke samping dada lalu tinju = <b>TINJU ROKET</b>, kepalkan tangan di dekat mobil/musuh = <b>ANGKAT</b>, buka tangan = <b>LEMPAR</b>.<br>
+      <b>Keyboard:</b> A/D/W/S melangkah, J/K tinju kiri/kanan, L sinar (tahan), I perisai (tahan), U tinju roket, G angkat/lempar, F foto, Esc menu.
+    </div>
+  </section>
+
+  <!-- PILIH LEVEL -->
+  <section id="levels" class="layar hidden">
+    <div class="judul kecil">KAMPANYE</div>
+    <div id="daftar-level"></div>
+    <button id="b-levels-kembali" class="btn kecil">KEMBALI</button>
+  </section>
+
+  <!-- MENU VERSUS -->
+  <section id="vmenu" class="layar hidden">
+    <div class="judul kecil">VERSUS</div>
+    <div class="sub">Adu mecha! Menang 2 ronde lebih dulu.</div>
+    <div class="tombol-besar">
+      <button id="b-v2" class="btn besar biru">2 PEMAIN</button>
+    </div>
+    <div class="ket-v">2 PEMAIN butuh kamera dan dua orang berdiri berdampingan: yang di kiri layar memakai mecha BIRU, yang di kanan memakai mecha MERAH.</div>
+    <div class="baris">
+      <span class="label-baris">LAWAN CPU:</span>
+      <button id="b-cpu1" class="btn">MUDAH</button>
+      <button id="b-cpu2" class="btn">SEDANG</button>
+      <button id="b-cpu3" class="btn merah">SULIT</button>
+    </div>
+    <button id="b-vmenu-kembali" class="btn kecil">KEMBALI</button>
+  </section>
+
+  <!-- GARASI -->
+  <section id="garasi" class="hidden">
+    <div id="garasi-kiri">
+      <div class="judul kecil">GARASI</div>
+      <div id="daftar-model"></div>
+    </div>
+    <div id="garasi-kanan">
+      <div class="label-warna">WARNA</div>
+      <div id="daftar-warna"></div>
+      <div id="nama-warna"></div>
+      <button id="b-garasi-selesai" class="btn besar hijau">SELESAI</button>
+    </div>
+  </section>
+
+  <!-- HUD BERTARUNG -->
+  <section id="hud" class="hidden">
+    <div id="hud-p1" class="panel-p">
+      <div class="nama-p" id="hud-p1-nama">GARUDA</div>
+      <div class="bar hp"><i id="hud-p1-hp"></i></div>
+      <div class="bar en"><i id="hud-p1-en"></i></div>
+      <div class="ikon-roket" id="hud-p1-roket">ROKET</div>
+    </div>
+    <div id="hud-p2" class="panel-p kanan hidden">
+      <div class="nama-p" id="hud-p2-nama">BANTENG</div>
+      <div class="bar hp"><i id="hud-p2-hp"></i></div>
+      <div class="bar en"><i id="hud-p2-en"></i></div>
+      <div class="ikon-roket" id="hud-p2-roket">ROKET</div>
+    </div>
+    <div id="hud-kota" class="panel-p kanan">
+      <div class="nama-p">KOTA <span id="hud-kota-n">100%</span></div>
+      <div class="bar kota"><i id="hud-kota-bar"></i></div>
+    </div>
+    <div id="hud-tengah">
+      <div id="hud-level"></div>
+      <div id="hud-gel"></div>
+      <div id="hud-bos" class="hidden"><div id="hud-bos-nama"></div><div class="bar bos"><i id="hud-bos-hp"></i></div></div>
+      <div id="hud-ronde" class="hidden"></div>
+    </div>
+    <div id="hud-pesan"></div>
+    <div id="hud-hitung"></div>
+    <div id="hud-tips"></div>
+    <div id="hud-kiri">
+      <button id="b-ulang" class="btn kecil">ULANG (Enter)</button>
+      <button id="b-keluar" class="btn kecil">MENU (Esc)</button>
+      <button id="b-foto" class="btn kecil">FOTO (F)</button>
+    </div>
+  </section>
+  <canvas id="pip" width="320" height="240" class="hidden"></canvas>
+
+  <!-- HASIL -->
+  <section id="hasil" class="layar hidden">
+    <div class="judul kecil" id="hasil-judul">KOTA SELAMAT!</div>
+    <div id="hasil-bintang"></div>
+    <div id="hasil-info"></div>
+    <div class="baris">
+      <button id="b-lanjut" class="btn besar hijau">LANJUT</button>
+      <button id="b-ulang2" class="btn">ULANG</button>
+    </div>
+    <div class="baris">
+      <button id="b-replay" class="btn kecil">PUTAR ULANG</button>
+      <button id="b-foto2" class="btn kecil">FOTO</button>
+      <button id="b-hasil-menu" class="btn kecil">MENU</button>
+    </div>
+  </section>
+
+  <!-- PUTAR ULANG -->
+  <section id="replay" class="hidden">
+    <div class="label-replay">&#9679; PUTAR ULANG <span id="replay-t"></span></div>
+    <button id="b-replay-selesai" class="btn kecil">SELESAI</button>
+  </section>
+
+  <div id="toast"></div>
+  <div id="flash"></div>
+  <div id="loading"><div class="spin"></div><div id="loading-t">Menyalakan reaktor...</div></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

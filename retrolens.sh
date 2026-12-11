@@ -11,7 +11,8 @@
 #   ./retrolens.sh status   -> cek sedang ON atau OFF
 #   ./retrolens.sh kamera   -> lihat semua kamera yang terdeteksi beserta nomornya
 #   ./retrolens.sh web      -> versi web SIHIR (three.js) di browser: http://localhost:8765/web/
-#                              dan game RACING TEAM: http://localhost:8765/web/racing/
+#                              game RACING TEAM: http://localhost:8765/web/racing/
+#                              game MECHA RAKSASA: http://localhost:8765/web/mecha/
 #   ./retrolens.sh web off  -> matikan server web
 
 set -uo pipefail
@@ -174,6 +175,7 @@ web() {
   fi
   echo "SIHIR (web) jalan di $WEB_URL  (matikan: ./retrolens.sh web off)"
   echo "RACING TEAM (rakit kendaraan 3D, kemudi dengan tangan): ${WEB_URL}racing/"
+  echo "MECHA RAKSASA (jadi robot raksasa, gerak dengan badan): ${WEB_URL}mecha/"
   echo "Pertama kali butuh internet untuk mengunduh three.js & MediaPipe. Pilih kamera di bagian atas halaman."
   command -v open >/dev/null 2>&1 && open "$WEB_URL"
 }

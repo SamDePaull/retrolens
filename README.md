@@ -282,6 +282,23 @@ Rakit kendaraan sendiri dari balok kayu/besi, roda, mesin, roket, balon, sayap, 
 
 Pertama kali butuh internet untuk mengunduh three.js, Rapier & MediaPipe; kamera tetap diproses di komputer sendiri.
 
+### MECHA RAKSASA (game robot raksasa 3D, versi web)
+Jadi robot raksasa yang meniru gerak badanmu lewat kamera. Lindungi kota dari robot jahat dan monster besi di 8 level KAMPANYE (siang, senja, malam neon, badai, dengan 2 bos), atau adu tinju di mode VERSUS (2 pemain di depan satu kamera, atau lawan CPU mudah/sedang/sulit, 3 ronde). Fisika 3D penuh (three.js + Rapier): gedung runtuh per balok, mobil dan bangkai robot bisa diangkat lalu dilempar, ada gerak lambat saat gedung runtuh dan bos kalah.
+
+```bash
+./retrolens.sh web        # lalu buka http://localhost:8765/web/mecha/ di browser
+```
+
+| Tahap | Cara |
+|---|---|
+| Gerak dengan badan | Nyalakan KAMERA di menu utama dan berdiri sampai badan atas terlihat (kaki ikut terbaca kalau tampak, bisa menendang). Lengan mecha meniru lenganmu, **pukul** = tinju. **Geser badan** ke kiri/kanan = melangkah ke samping, **condong ke depan/belakang** = maju/mundur. Di VERSUS 2 PEMAIN, orang yang berdiri di kiri jadi P1 |
+| Jurus gestur | **Dua telapak terbuka didorong ke depan** = SINAR, **lengan bersilang di depan dada** = PERISAI (memantulkan peluru), **tarik kepalan ke samping dada, tahan, lalu tinju** = TINJU ROKET, **kepal di dekat mobil/robot kecil** = angkat, **buka tangan** = lempar |
+| Keyboard | P1: A/D/W/S gerak, J/K tinju, L sinar, I perisai, U roket, G angkat/lempar. P2 (versus): panah, N/M, V, B, H, Y. F foto, Enter ulang, Esc menu. Tinju dan roket dari keyboard otomatis membidik musuh terdekat |
+| Kampanye | Habisi semua gelombang musuh sebelum kota tinggal di bawah 45%. Bintang 1 = menang, bintang 2 dan 3 = kota tetap utuh. Mecha diperbaiki sedikit di antara gelombang dan sebelum bos |
+| Garasi & hasil | Pilih mecha (GARUDA seimbang, BANTENG berat, KILAT gesit) dan 6 warna. Setelah level: PUTAR ULANG 10 detik terakhir dengan kamera sinematik, FOTO (F) dengan watermark |
+
+Pertama kali butuh internet untuk mengunduh three.js, Rapier & MediaPipe; kamera tetap diproses di komputer sendiri.
+
 ### Rekam gestur (menyetel kepekaan)
 Tekan **k** untuk mulai/berhenti merekam titik-titik tangan (tanpa video) ke `hasil/gestur_*.jsonl`. Sambil merekam, lakukan gerakan yang biasa kamu pakai: mencubit-membuka, mengepal-membuka, menghentak, memukul ke depan. Lalu jalankan
 
