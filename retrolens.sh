@@ -10,9 +10,10 @@
 #   ./retrolens.sh off      -> matikan
 #   ./retrolens.sh status   -> cek sedang ON atau OFF
 #   ./retrolens.sh kamera   -> lihat semua kamera yang terdeteksi beserta nomornya
-#   ./retrolens.sh web      -> versi web SIHIR (three.js) di browser: http://localhost:8765/web/
-#                              game RACING TEAM: http://localhost:8765/web/racing/
-#                              game MECHA RAKSASA: http://localhost:8765/web/mecha/
+#   ./retrolens.sh web      -> server web + pilih game di terminal: 1 SIHIR, 2 RACING TEAM, 3 MECHA RAKSASA
+#   ./retrolens.sh web mecha  -> langsung buka MECHA RAKSASA (juga: sihir, racing)
+#                              SIHIR: http://localhost:8765/web/   RACING TEAM: http://localhost:8765/web/racing/
+#                              MECHA RAKSASA: http://localhost:8765/web/mecha/
 #   ./retrolens.sh web off  -> matikan server web
 
 set -uo pipefail
@@ -159,7 +160,8 @@ web_pids() {
 }
 
 web() {
-  if [ "${1:-}" = "off" ]; then
+  local pilih; pilih="$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')"
+  if [ "$pilih" = "off" ]; then
     local pids; pids="$(web_pids)"
     if [ -n "$pids" ]; then kill $pids 2>/dev/null; echo "Server web dimatikan."; else echo "Server web sudah mati."; fi
     return
@@ -173,11 +175,28 @@ web() {
     sleep 0.7
     if [ -z "$(web_pids)" ]; then echo "Server web gagal jalan, lihat $DIR/web.log"; exit 1; fi
   fi
-  echo "SIHIR (web) jalan di $WEB_URL  (matikan: ./retrolens.sh web off)"
-  echo "RACING TEAM (rakit kendaraan 3D, kemudi dengan tangan): ${WEB_URL}racing/"
-  echo "MECHA RAKSASA (jadi robot raksasa, gerak dengan badan): ${WEB_URL}mecha/"
-  echo "Pertama kali butuh internet untuk mengunduh three.js & MediaPipe. Pilih kamera di bagian atas halaman."
-  command -v open >/dev/null 2>&1 && open "$WEB_URL"
+  # pilih game: dari argumen (sihir / racing / mecha / 1-3), atau ditanya kalau dijalankan di terminal
+  if [ -z "$pilih" ] && [ -t 0 ]; then
+    echo "Pilih game web:"
+    echo "  1) SIHIR          sihir tangan: lingkaran rune, portal, bola api"
+    echo "  2) RACING TEAM    rakit kendaraan 3D, kemudi dengan tangan"
+    echo "  3) MECHA RAKSASA  jadi robot raksasa, gerak dengan badan"
+    printf "Nomor [1-3, Enter = 1]: "
+    read -r pilih || pilih=""
+    pilih="$(printf '%s' "$pilih" | tr '[:upper:]' '[:lower:]' | tr -d ' ')"
+  fi
+  local url judul
+  case "$pilih" in
+    2|racing)  url="${WEB_URL}racing/"; judul="RACING TEAM" ;;
+    3|mecha)   url="${WEB_URL}mecha/";  judul="MECHA RAKSASA" ;;
+    ""|1|sihir) url="$WEB_URL";         judul="SIHIR" ;;
+    *) echo "Pilihan '$pilih' tidak dikenal, membuka SIHIR."; url="$WEB_URL"; judul="SIHIR" ;;
+  esac
+  echo "Server web jalan (matikan: ./retrolens.sh web off). Membuka $judul: $url"
+  echo "Semua game: SIHIR $WEB_URL | RACING TEAM ${WEB_URL}racing/ | MECHA RAKSASA ${WEB_URL}mecha/"
+  echo "Langsung pilih lain kali: ./retrolens.sh web sihir | racing | mecha"
+  echo "Pertama kali butuh internet untuk mengunduh three.js & MediaPipe."
+  command -v open >/dev/null 2>&1 && open "$url"
 }
 
 case "${1:-}" in
@@ -187,7 +206,7 @@ case "${1:-}" in
   kamera)     setup; "$PY" "$DIR/cek_kamera.py" "${@:2}" ;;
   web)        web "${2:-}" ;;
   *)
-    echo "Pakai: ./retrolens.sh on [cam | cam 1 | nomor | URL] [--virtual] | off | status | kamera | web [off]"
+    echo "Pakai: ./retrolens.sh on [cam | cam 1 | nomor | URL] [--virtual] | off | status | kamera | web [sihir | racing | mecha | off]"
     echo "  cam = kamera Mac, cam 1 = kamera iPhone, 0/1/2... = nomor kamera, atau URL stream HP"
     exit 1
     ;;

@@ -251,7 +251,8 @@ Pengaturan bersama (pemandangan di belakang badan, kepekatan latar, ketajaman ef
 Tangan penyihir di browser dengan GPU: ratusan ribu percikan api, lingkaran rune 3D, portal ke dunia lain, pendar (bloom) sinematik.
 
 ```bash
-./retrolens.sh web        # buka http://localhost:8765/web/ di browser
+./retrolens.sh web        # nyalakan server web lalu pilih game: 1 SIHIR, 2 RACING TEAM, 3 MECHA RAKSASA
+./retrolens.sh web sihir  # langsung buka SIHIR di http://localhost:8765/web/ (juga: racing, mecha)
 ./retrolens.sh web off    # matikan
 ```
 
@@ -270,7 +271,7 @@ Di bagian atas halaman: pilih kamera (Mac/iPhone, diingat), FOTO & REKAM (video 
 Rakit kendaraan sendiri dari balok kayu/besi, roda, mesin, roket, balon, sayap, payung, kipas, magnet, pegas, TNT, dan lain-lain, lalu antar ROBO melewati 8 level di pulau tropis, ditambah mode PULAU BEBAS. Fisika 3D penuh (three.js + Rapier): bagian bisa patah, TNT memecahkan peti, ada gerak lambat saat tabrakan.
 
 ```bash
-./retrolens.sh web        # lalu buka http://localhost:8765/web/racing/ di browser
+./retrolens.sh web racing   # atau ./retrolens.sh web lalu pilih 2; alamatnya http://localhost:8765/web/racing/
 ```
 
 | Tahap | Cara |
