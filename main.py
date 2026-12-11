@@ -13,6 +13,7 @@ import cv2
 import mediapipe as mp
 import numpy as np
 
+import balon
 import benang
 import bom
 import drone
@@ -174,13 +175,14 @@ games.GAME_CLASSES["KABUR"] = kabur.Kabur
 games.GAME_CLASSES["NYAMUK"] = nyamuk.Nyamuk
 games.GAME_CLASSES["TUMPUK"] = tumpuk.Tumpuk
 games.GAME_CLASSES["RAJA"] = raja.Raja
-GAMES = list(games.GAME_CLASSES)  # POTONG, RITME, SUIT, GAMBAR, MAKAN, PISTOL, HITUNG, KETAPEL, MENARA, HOCKEY, TINJU, PIANO, EKSPRESI, PAHLAWAN, LAP, GURITA, DRONE, KUCING, BOM, KABUR, NYAMUK, TUMPUK, RAJA
+games.GAME_CLASSES["BALON"] = balon.Balon
+GAMES = list(games.GAME_CLASSES)  # POTONG, RITME, SUIT, GAMBAR, MAKAN, PISTOL, HITUNG, KETAPEL, MENARA, HOCKEY, TINJU, PIANO, EKSPRESI, PAHLAWAN, LAP, GURITA, DRONE, KUCING, BOM, KABUR, NYAMUK, TUMPUK, RAJA, BALON
 # Tab DATE: permainan berdua untuk kencan (tampil di menu DATE, bukan di menu GAME)
 DATE_CLASSES = {"BENANG": benang.BenangMerah, "KUIS": kuis.KuisKompak, "HATI": hati.HatiBerdua}
 DATE_GAMES = list(DATE_CLASSES)
 games.GAME_CLASSES.update(DATE_CLASSES)
 SEMUA_GAME = GAMES + DATE_GAMES
-LABEL_MENU = {"BENANG": "BENANG MERAH", "KUIS": "KUIS KOMPAK", "HATI": "HATI BERDUA", "LAP": "LAP KACA", "RAJA": "RAJA BILANG", "NYAMUK": "TEPUK NYAMUK"}
+LABEL_MENU = {"BENANG": "BENANG MERAH", "KUIS": "KUIS KOMPAK", "HATI": "HATI BERDUA", "LAP": "LAP KACA", "RAJA": "RAJA BILANG", "NYAMUK": "TEPUK NYAMUK", "BALON": "KEPALA BALON"}
 PINK = (180, 105, 255)  # warna tab DATE
 
 HELP_LENSA = [
