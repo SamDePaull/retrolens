@@ -27,6 +27,7 @@ import jari
 import kekuatan
 import ketapel
 import kuis
+import lap
 import menara
 import pahlawan
 import panggung
@@ -158,15 +159,16 @@ games.GAME_CLASSES["TINJU"] = tinju.Tinju
 games.GAME_CLASSES["PIANO"] = piano.Piano
 games.GAME_CLASSES["EKSPRESI"] = ekspresi.Ekspresi
 games.GAME_CLASSES["PAHLAWAN"] = pahlawan.PahlawanEnergi
+games.GAME_CLASSES["LAP"] = lap.Lap
 games.GAME_CLASSES["GURITA"] = gurita.Gurita
 games.GAME_CLASSES["BOM"] = bom.Bom
-GAMES = list(games.GAME_CLASSES)  # POTONG, RITME, SUIT, GAMBAR, MAKAN, PISTOL, HITUNG, KETAPEL, MENARA, HOCKEY, TINJU, PIANO, EKSPRESI, PAHLAWAN, GURITA, BOM
+GAMES = list(games.GAME_CLASSES)  # POTONG, RITME, SUIT, GAMBAR, MAKAN, PISTOL, HITUNG, KETAPEL, MENARA, HOCKEY, TINJU, PIANO, EKSPRESI, PAHLAWAN, LAP, GURITA, BOM
 # Tab DATE: permainan berdua untuk kencan (tampil di menu DATE, bukan di menu GAME)
 DATE_CLASSES = {"BENANG": benang.BenangMerah, "KUIS": kuis.KuisKompak, "HATI": hati.HatiBerdua}
 DATE_GAMES = list(DATE_CLASSES)
 games.GAME_CLASSES.update(DATE_CLASSES)
 SEMUA_GAME = GAMES + DATE_GAMES
-LABEL_MENU = {"BENANG": "BENANG MERAH", "KUIS": "KUIS KOMPAK", "HATI": "HATI BERDUA"}
+LABEL_MENU = {"BENANG": "BENANG MERAH", "KUIS": "KUIS KOMPAK", "HATI": "HATI BERDUA", "LAP": "LAP KACA"}
 PINK = (180, 105, 255)  # warna tab DATE
 
 HELP_LENSA = [
