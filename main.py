@@ -20,6 +20,7 @@ import ekspresi
 import games
 import gestur
 import gitar
+import gurita
 import hati
 import hockey
 import jari
@@ -157,8 +158,9 @@ games.GAME_CLASSES["TINJU"] = tinju.Tinju
 games.GAME_CLASSES["PIANO"] = piano.Piano
 games.GAME_CLASSES["EKSPRESI"] = ekspresi.Ekspresi
 games.GAME_CLASSES["PAHLAWAN"] = pahlawan.PahlawanEnergi
+games.GAME_CLASSES["GURITA"] = gurita.Gurita
 games.GAME_CLASSES["BOM"] = bom.Bom
-GAMES = list(games.GAME_CLASSES)  # POTONG, RITME, SUIT, GAMBAR, MAKAN, PISTOL, HITUNG, KETAPEL, MENARA, HOCKEY, TINJU, PIANO, EKSPRESI, PAHLAWAN, BOM
+GAMES = list(games.GAME_CLASSES)  # POTONG, RITME, SUIT, GAMBAR, MAKAN, PISTOL, HITUNG, KETAPEL, MENARA, HOCKEY, TINJU, PIANO, EKSPRESI, PAHLAWAN, GURITA, BOM
 # Tab DATE: permainan berdua untuk kencan (tampil di menu DATE, bukan di menu GAME)
 DATE_CLASSES = {"BENANG": benang.BenangMerah, "KUIS": kuis.KuisKompak, "HATI": hati.HatiBerdua}
 DATE_GAMES = list(DATE_CLASSES)
