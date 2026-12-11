@@ -3,7 +3,7 @@
 import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
 
 const WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm';
-const MODEL = '../hand_landmarker.task';
+const MODEL = new URL('../../hand_landmarker.task', import.meta.url).href;  // dari web/js/ ke folder utama (dipakai SIHIR & RACING TEAM)
 
 class OneEuro {
   constructor(minCut = 1.2, beta = 8, dCut = 1.0) { Object.assign(this, { minCut, beta, dCut, x: null, dx: 0 }); }

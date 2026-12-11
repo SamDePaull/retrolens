@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RACING TEAM - Retrolens</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+      "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs",
+      "@mediapipe/tasks-vision": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/vision_bundle.mjs"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <!-- MENU UTAMA -->
+  <section id="menu" class="layar">
+    <div class="judul"><span class="r">RACING</span> <span class="t">TEAM</span></div>
+    <div class="sub">Rakit kendaraanmu sendiri, bawa ROBO sampai garis finis!</div>
+    <div class="tombol-besar">
+      <button id="b-main" class="btn besar">MAIN</button>
+      <button id="b-bebas" class="btn besar biru">PULAU BEBAS</button>
+    </div>
+    <div class="baris">
+      <button id="b-kamera" class="btn kecil">KAMERA: MATI</button>
+      <button id="b-suara" class="btn kecil">SUARA: NYALA</button>
+      <button id="b-musik" class="btn kecil">MUSIK: NYALA</button>
+    </div>
+    <div class="cara">
+      <b>Merakit:</b> pilih bagian di bawah, klik untuk menempel, klik kanan untuk melepas, <b>R</b> memutar arah, seret untuk memutar kamera.<br>
+      <b>Mengemudi dengan tangan (KAMERA):</b> telapak terbuka = gas, kepal = rem/mundur, miringkan tangan = belok,
+      naik-turunkan tangan = condong, telunjuk = roket, cubit = aksi (balon/payung/magnet), cubit dua tangan = TNT.<br>
+      <b>Keyboard:</b> W/S gas-rem, A/D belok, Q/E condong, Spasi roket, X aksi, B balon, P payung, M magnet, T TNT, F foto.
+    </div>
+  </section>
+
+  <!-- PILIH LEVEL -->
+  <section id="levels" class="layar hidden">
+    <div class="judul kecil">PILIH LEVEL</div>
+    <div id="daftar-level"></div>
+    <button id="b-levels-kembali" class="btn kecil">KEMBALI</button>
+  </section>
+
+  <!-- MODE RAKIT -->
+  <section id="rakit" class="hidden">
+    <div id="rakit-atas">
+      <div class="nama-level" id="rakit-nama"></div>
+      <div class="ket" id="rakit-ket"></div>
+    </div>
+    <div id="rakit-kanan">
+      <button id="b-mulai" class="btn besar hijau">MULAI &#9654;</button>
+      <button id="b-contoh" class="btn kecil">CONTOH</button>
+      <button id="b-hapus" class="btn kecil">HAPUS SEMUA</button>
+      <button id="b-simpan" class="btn kecil">DESAIN SAYA</button>
+      <button id="b-foto1" class="btn kecil">FOTO (F)</button>
+      <button id="b-rakit-kembali" class="btn kecil">KELUAR</button>
+    </div>
+    <div id="rakit-info"></div>
+    <div id="palet"></div>
+  </section>
+
+  <!-- HUD MENGEMUDI -->
+  <section id="kemudi" class="hidden">
+    <div id="hud-atas">
+      <div id="hud-waktu">0.0</div>
+      <div id="hud-bintang"></div>
+    </div>
+    <div id="hud-aksi"></div>
+    <div id="hud-kiri">
+      <button id="b-ulang" class="btn kecil">ULANG (Enter)</button>
+      <button id="b-ubah" class="btn kecil">UBAH KENDARAAN (Esc)</button>
+      <button id="b-foto2" class="btn kecil">FOTO (F)</button>
+    </div>
+    <div id="hud-pesan"></div>
+  </section>
+  <canvas id="pip" width="240" height="180" class="hidden"></canvas>
+
+  <!-- HASIL -->
+  <section id="hasil" class="layar hidden">
+    <div class="judul kecil" id="hasil-judul">MENANG!</div>
+    <div id="hasil-bintang"></div>
+    <div id="hasil-info"></div>
+    <div class="baris">
+      <button id="b-lanjut" class="btn besar hijau">LANJUT</button>
+      <button id="b-ulang2" class="btn">ULANG</button>
+      <button id="b-ubah2" class="btn">UBAH KENDARAAN</button>
+    </div>
+    <div class="baris">
+      <button id="b-replay" class="btn kecil">PUTAR ULANG</button>
+      <button id="b-replay-best" class="btn kecil">PUTAR TERBAIK</button>
+      <button id="b-foto3" class="btn kecil">FOTO</button>
+      <button id="b-hasil-level" class="btn kecil">PILIH LEVEL</button>
+    </div>
+  </section>
+
+  <!-- PUTAR ULANG -->
+  <section id="replay" class="hidden">
+    <div class="label-replay">&#9679; PUTAR ULANG <span id="replay-t"></span></div>
+    <button id="b-replay-selesai" class="btn kecil">SELESAI</button>
+  </section>
+
+  <!-- DESAIN SAYA -->
+  <section id="desain" class="modal hidden">
+    <div class="kotak">
+      <div class="judul kecil">DESAIN SAYA</div>
+      <div class="baris"><input id="desain-nama" maxlength="24" placeholder="Nama kendaraan"><button id="b-desain-simpan" class="btn hijau">SIMPAN</button></div>
+      <div id="desain-daftar"></div>
+      <button id="b-desain-tutup" class="btn kecil">TUTUP</button>
+    </div>
+  </section>
+
+  <div id="toast"></div>
+  <div id="flash"></div>
+  <div id="loading"><div class="spin"></div><div id="loading-t">Menyiapkan bengkel...</div></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

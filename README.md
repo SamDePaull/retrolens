@@ -266,6 +266,22 @@ Tangan penyihir di browser dengan GPU: ratusan ribu percikan api, lingkaran rune
 
 Di bagian atas halaman: pilih kamera (Mac/iPhone, diingat), FOTO & REKAM (video .webm + suara, tersimpan ke Unduhan), DEMO (tangan sintetis memainkan semua mantra, tanpa kamera), PENGATURAN (jumlah percikan, bloom, terang kamera, warna sihir & tali, kepekaan lempar, suara), PRESENTASI (layar penuh tanpa tombol, cocok untuk OBS). Tombol: F foto, R rekam, P presentasi, G pengaturan, D demo, H bantuan. Pertama kali butuh internet untuk mengunduh three.js & MediaPipe; kamera tetap diproses di komputer sendiri.
 
+### RACING TEAM (game rakit kendaraan 3D, versi web)
+Rakit kendaraan sendiri dari balok kayu/besi, roda, mesin, roket, balon, sayap, payung, kipas, magnet, pegas, TNT, dan lain-lain, lalu antar ROBO melewati 8 level di pulau tropis, ditambah mode PULAU BEBAS. Fisika 3D penuh (three.js + Rapier): bagian bisa patah, TNT memecahkan peti, ada gerak lambat saat tabrakan.
+
+```bash
+./retrolens.sh web        # lalu buka http://localhost:8765/web/racing/ di browser
+```
+
+| Tahap | Cara |
+|---|---|
+| Merakit | Pilih bagian di palet, **klik** untuk menempel, **klik kanan** untuk melepas, **R** memutar arah, seret untuk memutar kamera. CONTOH memasang kendaraan siap pakai untuk level itu, DESAIN SAYA menyimpan & memuat rakitanmu |
+| Kemudi dengan tangan | Nyalakan KAMERA di menu utama. **Telapak terbuka** = gas, **kepal** = rem/mundur, **miringkan tangan** = belok, **tinggi tangan** = condong (tangan naik = moncong naik), **telunjuk** = roket/soda, **cubit** = aksi (lepas balon, buka payung, magnet), **cubit dua tangan** = ledakkan TNT |
+| Kemudi dengan keyboard | W/S atau panah = gas/rem, A/D = belok, Q/E = condong, Spasi = roket, X = aksi, B/P/M/T = balon/payung/magnet/TNT, Enter = ulang, Esc = ubah kendaraan |
+| Setelah finis | Sampai 3 bintang (finis, ambil bintang, di bawah target waktu), PUTAR ULANG dengan kamera sinematik, rekaman terbaik tiap level tersimpan, FOTO (F) dengan watermark |
+
+Pertama kali butuh internet untuk mengunduh three.js, Rapier & MediaPipe; kamera tetap diproses di komputer sendiri.
+
 ### Rekam gestur (menyetel kepekaan)
 Tekan **k** untuk mulai/berhenti merekam titik-titik tangan (tanpa video) ke `hasil/gestur_*.jsonl`. Sambil merekam, lakukan gerakan yang biasa kamu pakai: mencubit-membuka, mengepal-membuka, menghentak, memukul ke depan. Lalu jalankan
 
