@@ -145,7 +145,7 @@ body[data-keadaan=menu] #pratinjau{opacity:1;visibility:visible}
 #apung b{position:absolute;left:0;top:0;font:var(--tebal) 30px/1 var(--tajuk);text-shadow:0 2px 8px #000}
 #apung b.salah{color:var(--bahaya)}
 
-#spanduk{position:absolute;left:0;right:0;top:12%;text-align:center;opacity:0;visibility:hidden;color:var(--gading)}
+#spanduk{position:absolute;left:0;right:0;top:max(12%,84px);text-align:center;opacity:0;visibility:hidden;color:var(--gading)}
 #spanduk strong{display:block;font:var(--tebal) clamp(36px,9vmin,98px)/1 var(--tajuk);text-shadow:0 0 40px var(--w),0 4px 18px rgba(0,0,0,.7);letter-spacing:.02em}
 #spanduk span{display:inline-block;margin-top:12px;font-weight:700;font-size:clamp(15px,2.3vmin,21px);text-shadow:0 1px 8px #000}
 #spanduk.main{visibility:visible;animation:hentak 1.55s both}
@@ -169,3 +169,4 @@ body:not(.siap) #muat{display:flex}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}#spanduk.main{animation:diam 1.5s both!important;animation-duration:1.5s!important}@keyframes diam{0%,80%{opacity:1}100%{opacity:0}}}
 claude-share:not(:defined){display:none}   /* tombol bagikan: hanya ada kalau halaman dibuka sebagai artifact */
 claude-share{--claude-color:var(--gading);--claude-background:var(--kaca);--claude-radius:var(--sudut);--claude-height:44px;--claude-font-family:var(--badan)}
+@media(max-width:760px) and (min-height:521px){#spanduk{top:150px;right:62px}#spanduk strong{font-size:clamp(26px,8vw,40px)}}   /* di bawah teks tujuan, di kiri tombol */
