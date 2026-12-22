@@ -167,3 +167,5 @@ body:not(.siap) #muat{display:flex}
 }
 @media(max-height:520px){#menu{gap:10px;padding:14px 24px}#menu .judul h1{font-size:44px}#menu .judul p{margin-top:4px}#alat{top:64px;grid-template-columns:1fr 1fr}#bilah button svg{height:32px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}#spanduk.main{animation:diam 1.5s both!important;animation-duration:1.5s!important}@keyframes diam{0%,80%{opacity:1}100%{opacity:0}}}
+claude-share:not(:defined){display:none}   /* tombol bagikan: hanya ada kalau halaman dibuka sebagai artifact */
+claude-share{--claude-color:var(--gading);--claude-background:var(--kaca);--claude-radius:var(--sudut);--claude-height:44px;--claude-font-family:var(--badan)}

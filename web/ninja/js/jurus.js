@@ -30,12 +30,14 @@ export class Ninja extends Kendali {
     const R = document.createElement('div'); R.id = 'rangkai'; R.setAttribute('aria-live', 'polite'); $('antar').insertBefore(R, $('bilah')); this.rangkaiEl = R;
   }
 
+  daftarHangat() { const h = this.P.tangan.kanan; return [5, 0, 1, 2, 3, 4].map(i => [() => { this.dingin = 0; this.siap = { j: JURUS[i], h, t: 0, isi: 1, cepat: false }; h.isi = 1; h.hadir = 1; }, () => this._lepas(h), i === 5 ? 0.7 : 2.6]); }
+
   // ------------------------------------------------------------------ alur permainan
   mulai(izin) { this.izin = izin; this.hitungan = {}; this.dingin = 0; this.bareng = 0; this.dipakai = new Set(); this.kosong(); this.barisEl.forEach((e, i) => e.classList.toggle('tutup', !!izin && !izin.includes(JURUS[i].id))); }
   boleh1(j) { return (!this.izin || this.izin.includes(j.id)) && (j.id !== 'bayangan' || this.dingin <= 0); }
   kosong() { this.urut = []; this.siap = null; this.tSegel = 0; this.P.tikus.tahan = null; for (const h of Object.values(this.P.tangan)) { h.isi = 0; } this._gambarRangkai(); }
   batal() { if (!this.urut.length && !this.siap) return; this.kosong(); for (const h of Object.values(this.P.tangan)) h.segel = null; this.S.main('batal'); }
-  bersih() { this.S.diam(); this.hentikanAktif(); this.kosong(); for (const o of this.bola) o.visible = false; for (const k of this.kembar) this.m.scene.remove(k.o); this.kembar = []; this.nyalaApi = []; this.m.lensa = []; this.m.gelapMau = 0; for (const s of this.m.dunia.u.uSedot.value) s.w = 0; this.G.kunciHal = null; }
+  bersih() { this.S.diam(); this.hentikanAktif(); this.kosong(); for (const o of this.bola) o.visible = false; for (const k of this.kembar) { this.m.scene.remove(k.o); k.o.mt.dispose(); } this.kembar = []; this.nyalaApi = []; this.m.lensa = []; this.m.gelapMau = 0; for (const s of this.m.dunia.u.uSedot.value) s.w = 0; this.G.kunciHal = null; }
   lupaLatih() { this.kosong(); }
   tombol(i, turun) { if (!turun || i >= SEGEL.length || !this.boleh) return; const h = this.P.tangan.kanan, s = SEGEL[i].id; this.P.tikus.tahan = s; h.segel = s; h.sejak = 0; h.tunda = 0; this.tambahSegel(s, h); }
   tekan(turun) { if (!turun || !this.boleh) return; if (this.siap) return this._lepas(this.P.tangan.kanan); this.S.main('batal'); this.G.petunjuk(this.urut.length ? 'Segelnya belum lengkap' : 'Rangkai segelnya dulu, lihat daftar jurus di kiri', 2); }

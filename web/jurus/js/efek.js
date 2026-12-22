@@ -33,6 +33,7 @@ class Partikel {
     const P = a.aP0.array; P[o] = p.x; P[o + 1] = p.y; P[o + 2] = p.z; P[o + 3] = t; const W = a.aV.array; W[o] = v.x; W[o + 1] = v.y; W[o + 2] = v.z; W[o + 3] = umur;
     const S = a.aW.array; S[o] = s0; S[o + 1] = s1; S[o + 2] = jenis; S[o + 3] = Math.random(); const K = a.aC.array; K[o] = warna.r; K[o + 1] = warna.g; K[o + 2] = warna.b; K[o + 3] = alfa; const X = a.aX.array; X[o] = seret; X[o + 1] = grav; X[o + 2] = putar; X[o + 3] = ekor;
   }
+  kosongkan() { this.a.aP0.array.fill(-999); this.baru = this.n; }
   kirim() {                                           // unggah hanya bagian yang berubah
     if (!this.baru) return; const n = Math.min(this.baru, this.n), a = (this.i - n + this.n) % this.n;
     for (const k in this.a) { const at = this.a[k]; at.clearUpdateRanges(); if (a + n <= this.n) at.addUpdateRange(a * 4, n * 4); else { at.addUpdateRange(a * 4, (this.n - a) * 4); at.addUpdateRange(0, (a + n - this.n) * 4); } at.needsUpdate = true; } this.baru = 0;
@@ -115,5 +116,5 @@ export class Efek {
     for (const l of this.lampu) { l.sisa = Math.max(0, l.sisa - dt); l.l.intensity = l.k * Math.pow(l.sisa / l.lama, 2); } if (this._tT > 0) { this._tT -= dt; this.dunia.u.uTerang.value.w *= Math.pow(0.02, dt / this._tL); } else this.dunia.u.uTerang.value.w = 0;
     for (const d of this.distorsi) d.umur += dt; this.distorsi = this.distorsi.filter(d => d.umur < d.lama); this.sinar.kirim(); this.asap.kirim(); if (this.bS) { for (const k in this.aS) this.aS[k].needsUpdate = true; this.bS = false; }
   }
-  bersih() { for (const e of this.aktif) this.hapus(e); this.aktif = []; this.distorsi = []; }
+  bersih() { for (const e of this.aktif) this.hapus(e); this.aktif = []; this.distorsi = []; this.sinar.kosongkan(); this.asap.kosongkan(); this.aS.aP0.array.fill(-999); this.bS = true; for (const l of this.lampu) l.sisa = 0; this.kilat = 0; }
 }

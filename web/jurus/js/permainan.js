@@ -25,7 +25,19 @@ export class Permainan {
 
   async mulai() {
     const g = this.game, A = this.simpan.atur; await Mesin.siapkan(); this.mesin = new Mesin($('kanvas'), g.tema, A.mutu); this.suara = new Suara(g.id === 'ninja' ? 'ninja' : 'kosmik'); this.suara.on = A.suara; this.suara.musikOn = A.musik; this.suara.ucapOn = A.ucap; this.pelacak = new Pelacak();
-    this.pemain = new Pemain(this.mesin, { gaya: g.gaya, warna: { ...g.warna, kulit: KULIT[A.kulit][0] }, alias: g.alias, aktif: g.segel }); this.mesin.pandang = A.pandang; this.mesin._campur = A.pandang === 2 ? 1 : 0; this.kendali = g.buat(this); this._kotaSaat(); this._masukan(); this.mesin.tiap.push((dt, dtN) => this._langkah(dt, dtN)); this._tataMenu(); this.ke('menu'); this.mesin.langkah(1 / 60); this.mesin.gambar(); this.mesin.mulai(); document.body.classList.add('siap');
+    this.pemain = new Pemain(this.mesin, { gaya: g.gaya, warna: { ...g.warna, kulit: KULIT[A.kulit][0] }, alias: g.alias, aktif: g.segel }); this.mesin.pandang = A.pandang; this.mesin._campur = A.pandang === 2 ? 1 : 0; this.kendali = g.buat(this); this._kotaSaat(); this._masukan(); this.mesin.tiap.push((dt, dtN) => this._langkah(dt, dtN)); this.mesin.langkah(1 / 60); this.mesin.gambar(); await this._hangatkan(); this.keMenu(); this.mesin.langkah(1 / 60); this.mesin.gambar(); this.mesin.mulai(); document.body.classList.add('siap');
+  }
+
+  // Semua jurus dijalankan sekali di balik layar muat, supaya shadernya sudah siap dan jurus pertama pemain tidak tersendat.
+  // Bahan yang dibuang selama itu disimpan: selama masih ada, three.js tidak menyusun ulang program yang sama.
+  async _hangatkan() {
+    const M = this.mesin, E = M.efek, K = this.kendali, on = this.suara.on, P = THREE.Material.prototype, buang = P.dispose, simpan = this.bahan = [], t0 = performance.now(), nafas = () => new Promise(r => setTimeout(r, 0)); this.suara.on = false; P.dispose = function () { simpan.push(this); };
+    try {
+      M.scalaPiksel = 0.35; M.ukur(); this.mulaiBebas(); M.simulasi(0.3); const L = K.daftarHangat(); $('muat-teks').textContent = 'Menyiapkan jurus...';
+      for (let i = 0; i < L.length && performance.now() - t0 < 6000; i++) { const [isi, lepas, lama] = L[i]; $('muat').querySelector('i').style.width = Math.round((i + 0.5) / L.length * 100) + '%'; await nafas(); isi(); for (let k = 0; k < 2; k++) { M.simulasi(0.1, null, 30); M.gambar(); } lepas(); for (let k = 0; k < 9; k++) { M.simulasi(lama / 9, null, 30); M.gambar(); } K.hentikanAktif(); }
+    } catch (e) { console.warn('Pemanasan dilewati:', e); }
+    P.dispose = buang; this._reset(); this.suara.on = on; $('spanduk').classList.remove('main'); $('petunjuk').classList.remove('ada'); this._tP = 0; this.noTata = -1;
+    Object.assign(M, { guncang: 0, bentur: 0, garis: 0, gelap: 0, gelapMau: 0, lambatSisa: 0, skala: 1, fovDorong: 0, scalaPiksel: 1 }); E.kilat = 0; M.ukur();
   }
 
   // ------------------------------------------------------------------ DOM
@@ -44,7 +56,7 @@ export class Permainan {
       <section id="menu" class="layar"><div class="judul"><h1>${g.judul}</h1><p>${aman(g.sub)}</p></div>
         <div class="mode" role="radiogroup" aria-label="Mode"><button data-mode="tantangan" role="radio"><b>Tantangan</b><span>${g.level.length} babak, waktu dan bintang</span></button><button data-mode="bebas" role="radio"><b>Bebas</b><span>Hancurkan sesukamu, bangunan tumbuh lagi</span></button></div>
         <div class="mulai"><button id="m-kamera" class="utama">${ikon('kamera')}Main dengan tangan</button><button id="m-tikus">${SENTUH ? 'Main dengan sentuhan' : 'Main dengan tetikus'}</button></div>
-        <p id="m-kabar" role="status"></p><div class="baris"><button id="m-cara">Cara main</button><button id="m-atur">Pengaturan</button></div></section>
+        <p id="m-kabar" role="status"></p><div class="baris"><button id="m-cara">Cara main</button><button id="m-atur">Pengaturan</button><claude-share></claude-share></div></section>
       <section id="cara" class="layar gulir"><h2>${aman(g.judulCara)}</h2><p class="pengantar">${aman(g.pengantar)}</p><div class="kartu">${g.kartu(gambarTangan)}</div><div class="catatan">${g.catatan}</div><div class="baris"><button class="utama kembali">Mengerti</button></div></section>
       <section id="atur" class="layar gulir"><h2>Pengaturan</h2><div class="opsi" id="opsi"></div><div class="baris"><button class="utama kembali">Selesai</button></div></section>
       <section id="babak" class="layar gulir"><h2>Pilih babak</h2><div id="daftar"></div><div class="baris"><button class="kembali">Kembali</button></div></section>
