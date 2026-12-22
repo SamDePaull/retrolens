@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <title>Tangan Kosmik</title>
+  <meta name="claude:search" content="Game hancur-hancuran 3D yang dimainkan dengan bentuk tangan di depan kamera, atau dengan tetikus. Pemain menjadi pendekar penyihir di padang rumput senja, membentuk lima segel jari, mengisi tenaga, lalu mendorong tangan untuk meruntuhkan pagoda, menara, dan benteng. Ada mode bebas dan sembilan babak tantangan, sudut pandang pertama dan ketiga, musik dan ledakan yang dibuat di browser. Bergaya anime penyihir modern.">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@800&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../jurus/gaya.css">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+      "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs",
+      "@mediapipe/tasks-vision": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/vision_bundle.mjs",
+      "jurus/": "../jurus/js/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="kanvas" aria-label="Padang rumput dengan bangunan yang bisa dihancurkan"></canvas>
+  <script>
+    // kalau satu berkas gagal dimuat (jaringan tersendat), coba lagi sendiri paling banyak 3 kali
+    function muatLagi() { try { const n = +sessionStorage.getItem('muat') || 0; if (n < 3) { sessionStorage.setItem('muat', n + 1); setTimeout(() => location.reload(), 500 + n * 900); return; } sessionStorage.removeItem('muat'); } catch (e) { /* penyimpanan tidak tersedia */ } document.getElementById('gagal').hidden = false; }
+  </script>
+  <p id="gagal" hidden>Sebagian berkas permainan gagal dimuat. Periksa koneksi internet, lalu muat ulang halaman ini.</p>
+  <script type="module" src="js/main.js" onload="try { sessionStorage.removeItem('muat') } catch (e) {}" onerror="muatLagi()"></script>
+</body>
+</html>

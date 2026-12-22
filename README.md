@@ -263,8 +263,8 @@ Pengaturan bersama (pemandangan di belakang badan, kepekatan latar, ketajaman ef
 Tangan penyihir di browser dengan GPU: ratusan ribu percikan api, lingkaran rune 3D, portal ke dunia lain, pendar (bloom) sinematik.
 
 ```bash
-./retrolens.sh web        # nyalakan server web lalu pilih game: 1 SIHIR, 2 RACING TEAM, 3 MECHA RAKSASA
-./retrolens.sh web sihir  # langsung buka SIHIR di http://localhost:8765/web/ (juga: racing, mecha)
+./retrolens.sh web        # nyalakan server web lalu pilih game: 1 SIHIR, 2 RACING TEAM, 3 MECHA RAKSASA, 4 TANGAN KOSMIK
+./retrolens.sh web sihir  # langsung buka SIHIR di http://localhost:8765/web/ (juga: racing, mecha, kosmik)
 ./retrolens.sh web off    # matikan
 ```
 
@@ -313,6 +313,23 @@ Jadi robot raksasa yang meniru gerak badanmu lewat kamera. Lindungi kota dari ro
 | Garasi & hasil | Pilih mecha (GARUDA seimbang, BANTENG berat, KILAT gesit) dan 6 warna. Setelah level: PUTAR ULANG 10 detik terakhir dengan kamera sinematik, FOTO (F) dengan watermark |
 
 Pertama kali butuh internet untuk mengunduh three.js, Rapier & MediaPipe; kamera tetap diproses di komputer sendiri.
+
+### TANGAN KOSMIK (game pendekar penyihir 3D, versi web)
+Berdiri di padang rumput senja, bentuk segel dengan jari di depan kamera, isi tenaganya, lalu dorong tangan untuk meruntuhkan pagoda, menara, benteng, dan pulau melayang. Bangunan pecah per potongan dengan fisika 3D (three.js + Rapier). Mode TANTANGAN (latihan + 8 babak dengan waktu dan bintang) dan BEBAS (bangunan tumbuh lagi). Sudut pandang bisa dari mata atau dari belakang bahu. Musik dan ledakan dibuat langsung di browser.
+
+```bash
+./retrolens.sh web kosmik   # atau ./retrolens.sh web lalu pilih 4; alamatnya http://localhost:8765/web/kosmik/
+```
+
+| Segel | Jurus |
+|---|---|
+| Telapak terbuka | **Tabir Sunyi**: puing melayang ke depanmu, dorong untuk melempar semuanya |
+| Telunjuk + jari tengah renggang (V) | **Pusaran Jurang**: lubang tarikan yang mencabuti bangunan, lalu meledak |
+| Telunjuk saja | **Ledak Fajar**: cahaya padat yang meledak di sasaran, paling cepat |
+| Ujung jempol bertemu telunjuk | **Tombak Gerhana**: jentikkan, apa pun di garis lurus lenyap |
+| Telunjuk + jari tengah disilangkan | **Wilayah Hujan Bintang**: langit berganti, bintang jatuh mengikuti bidikan |
+
+Tahan segel sampai lingkaran bidik penuh, lalu **dorong tangan ke arah kamera** atau **buka telapak dengan cepat**. Pusaran di satu tangan dan Ledak Fajar di tangan lain, dekatkan = Tombak Gerhana yang lebih besar. Tanpa kamera: arahkan dengan tetikus, tahan `1` sampai `5`, lepas untuk menembak. `V` sudut pandang, `M` suara, `F` layar penuh, `R` ulang, `Esc` jeda. Kalau laptop terasa berat, pilih grafis Sedang atau Hemat di Pengaturan. Mesin bersama untuk game jurus ada di `web/jurus/`.
 
 ### Rekam gestur (menyetel kepekaan)
 Tekan **k** untuk mulai/berhenti merekam titik-titik tangan (tanpa video) ke `hasil/gestur_*.jsonl`. Sambil merekam, lakukan gerakan yang biasa kamu pakai: mencubit-membuka, mengepal-membuka, menghentak, memukul ke depan. Lalu jalankan

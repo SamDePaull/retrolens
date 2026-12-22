@@ -1,0 +1,130 @@
+// Suara: semua dibuat langsung di browser (WebAudio), tanpa berkas rekaman. Efek, musik berlapis, dan pengucap nama jurus.
+const hz = n => 440 * Math.pow(2, (n - 69) / 12), rnd = (a, b) => a + Math.random() * (b - a);
+
+const KERAS = { klik: 2.6, hantam: 1.7, pecah: 2.6, batal: 4, penuh: 2.2, muncul: 2, tangkap: 3, tabir: 1.4, meteor: 3.4, segel: 1.8, kicau: 3.4, angin: 3, tebas: 5, bintang: 2, waktu: 7, tembak: 1.7, pusaran: 1.4, hempas: 1.5 };
+export class Suara {
+  constructor(lagu = 'kosmik') { this.ctx = null; this.on = true; this.musikOn = true; this.ucapOn = true; this.lagu = lagu; this.tegang = 0; this._tegang = 0; this.batas = {}; this.langkah16 = 0; }
+
+  mulai() {
+    if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume(); return; }
+    const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const C = this.ctx = new A();
+    this.utama = C.createGain(); this.utama.gain.value = this.on ? 0.85 : 0; const k = C.createDynamicsCompressor(); k.threshold.value = -14; k.ratio.value = 5; k.attack.value = 0.004; k.release.value = 0.22; const batas = C.createWaveShaper(), kb = new Float32Array(4097); for (let i = 0; i < 4097; i++) { const x = (i / 2048 - 1) * 3, a = Math.abs(x); kb[i] = Math.sign(x) * (a < 0.6 ? a : 0.6 + 0.37 * Math.tanh((a - 0.6) / 0.37)); } batas.curve = kb; const sepertiga = C.createGain(); sepertiga.gain.value = 1 / 3; this.utama.connect(k).connect(sepertiga).connect(batas).connect(C.destination);   // pembatas lembut: ledakan bertumpuk tidak pecah
+    this.bus = C.createGain(); this.bus.connect(this.utama); this.mus = C.createGain(); this.mus.gain.value = this.musikOn ? 0.60 : 0; this.redam = C.createGain(); this.mus.connect(this.redam).connect(this.utama);
+    const n = C.sampleRate * 2; this.derau = C.createBuffer(1, n, C.sampleRate); const d = this.derau.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    this.coklat = C.createBuffer(1, n, C.sampleRate); const e = this.coklat.getChannelData(0); let l = 0; for (let i = 0; i < n; i++) { l = (l + 0.02 * d[i]) / 1.02; e[i] = l * 3.5; }
+    // gema: lembah terbuka
+    const pj = 3.2, ir = C.createBuffer(2, C.sampleRate * pj, C.sampleRate); for (let c = 0; c < 2; c++) { const x = ir.getChannelData(c); let lp = 0; for (let i = 0; i < x.length; i++) { const t = i / x.length, a = Math.random() * 2 - 1; lp += (a - lp) * (0.55 - 0.45 * t); x[i] = lp * Math.pow(1 - t, 2.6) * (i < 900 ? i / 900 : 1); } } this.gema = C.createConvolver(); this.gema.buffer = ir; const gg = C.createGain(); gg.gain.value = 0.85; this.gema.connect(gg).connect(this.utama); this.kirimG = C.createGain(); this.kirimG.gain.value = 0.32; this.kirimG.connect(this.gema);
+    this.serak = C.createWaveShaper(); const kv = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; kv[i] = Math.tanh(x * 3.2); } this.serak.curve = kv; this.serak.connect(this.bus); this.serak.connect(this.kirimG);
+    this._petik = {}; this._lingkar(); this._musik();
+  }
+  setOn(v) { this.on = v; if (this.ctx) this.utama.gain.setTargetAtTime(v ? 0.85 : 0, this.ctx.currentTime, 0.05); if (!v) try { speechSynthesis.cancel(); } catch (e) { /* tidak ada */ } }
+  setMusik(v) { this.musikOn = v; if (this.ctx) this.mus.gain.setTargetAtTime(v ? 0.60 : 0, this.ctx.currentTime, 0.15); }
+
+  // ---------------------------------------------------------------- bahan dasar
+  nada(f, lama, { tipe = 'sine', vol = 0.3, kapan = 0, ke = null, geser = 0, masuk = 0.006, gema = 0, saring = 0 } = {}) {
+    const C = this.ctx; if (!C) return; const t = C.currentTime + kapan, o = C.createOscillator(), g = C.createGain(); o.type = tipe; o.frequency.setValueAtTime(f, t); if (geser) o.frequency.exponentialRampToValueAtTime(Math.max(18, f * geser), t + lama);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + masuk); g.gain.exponentialRampToValueAtTime(0.0001, t + lama); let u = o; if (saring) { const b = C.createBiquadFilter(); b.type = 'lowpass'; b.frequency.value = saring; o.connect(b); u = b; } u.connect(g).connect(ke || this.bus); if (gema) { const s = C.createGain(); s.gain.value = gema; g.connect(s).connect(this.gema); } o.start(t); o.stop(t + lama + 0.05);
+  }
+  desis(lama, f, { vol = 0.4, tipe = 'bandpass', q = 1, kapan = 0, f2 = 0, ke = null, gema = 0, masuk = 0.003, coklat = false, laju = 1 } = {}) {
+    const C = this.ctx; if (!C) return; const t = C.currentTime + kapan, s = C.createBufferSource(), b = C.createBiquadFilter(), g = C.createGain(); s.buffer = coklat ? this.coklat : this.derau; s.loop = true; s.playbackRate.value = laju * rnd(0.85, 1.15); b.type = tipe; b.Q.value = q; b.frequency.setValueAtTime(f, t); if (f2) b.frequency.exponentialRampToValueAtTime(f2, t + lama);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + masuk); g.gain.exponentialRampToValueAtTime(0.0001, t + lama); s.connect(b).connect(g).connect(ke || this.bus); if (gema) { const x = C.createGain(); x.gain.value = gema; g.connect(x).connect(this.gema); } s.start(t, Math.random()); s.stop(t + lama + 0.05);
+  }
+  petik(n, vol = 0.3, kapan = 0, ke = null, redup = 0.996, terang = 0.5) {   // dawai Karplus-Strong
+    const C = this.ctx, kunci = n + '|' + redup + '|' + terang; let b = this._petik[kunci]; if (!b) { const sr = C.sampleRate, P = Math.round(sr / hz(n)), L = Math.round(sr * 1.6); b = C.createBuffer(1, L, sr); const x = b.getChannelData(0), y = new Float32Array(P); for (let i = 0; i < P; i++) y[i] = Math.random() * 2 - 1; for (let i = 0; i < P; i++) y[i] = y[i] * terang + y[(i + 1) % P] * (1 - terang); for (let i = 0; i < L; i++) { const k = i % P, v = y[k]; x[i] = v; y[k] = (v + y[(k + 1) % P]) * 0.5 * redup; } this._petik[kunci] = b; }
+    const s = C.createBufferSource(), g = C.createGain(), t = C.currentTime + kapan; s.buffer = b; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.5); s.connect(g).connect(ke || this.bus); s.start(t);
+  }
+  taiko(vol = 0.7, kapan = 0, f = 78, ke = null) { this.nada(f, 0.55, { vol, kapan, geser: 0.55, ke, gema: 0.18 }); this.desis(0.09, 900, { vol: vol * 0.45, kapan, tipe: 'lowpass', ke }); }
+
+  // ---------------------------------------------------------------- dengung pengisian tenaga (terus-menerus)
+  _lingkar() {
+    const C = this.ctx; const buat = () => { const g = C.createGain(); g.gain.value = 0; const lp = C.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 400; lp.Q.value = 5; lp.connect(g); g.connect(this.bus); g.connect(this.kirimG); const o = [1, 1.006, 2.01].map((r, i) => { const x = C.createOscillator(); x.type = i === 2 ? 'triangle' : 'sawtooth'; x.frequency.value = 60 * r; const y = C.createGain(); y.gain.value = i === 2 ? 0.5 : 0.35; x.connect(y).connect(lp); x.start(); return [x, r]; }); const s = C.createBufferSource(); s.buffer = this.derau; s.loop = true; const b = C.createBiquadFilter(); b.type = 'bandpass'; b.Q.value = 2.4; b.frequency.value = 600; const h = C.createGain(); h.gain.value = 0; s.connect(b).connect(h).connect(this.bus); s.start(); return { g, lp, o, b, h }; };
+    this.isi = { kanan: buat(), kiri: buat() }; this.angin = (() => { const s = C.createBufferSource(); s.buffer = this.coklat; s.loop = true; const b = C.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = 420; b.Q.value = 0.5; const g = C.createGain(); g.gain.value = 0.10; s.connect(b).connect(g).connect(this.bus); s.start(); return { b, g }; })(); this.gemuruh = (() => { const s = C.createBufferSource(); s.buffer = this.coklat; s.loop = true; const b = C.createBiquadFilter(); b.type = 'lowpass'; b.frequency.value = 130; const g = C.createGain(); g.gain.value = 0; s.connect(b).connect(g).connect(this.utama); s.start(); return g; })();
+  }
+  setIsi(sisi, k, dasar = 60, desis = 0.4) {           // k 0..1 = tenaga
+    if (!this.ctx) return; const L = this.isi[sisi], t = this.ctx.currentTime; L.g.gain.setTargetAtTime(k > 0 ? 0.05 + k * 0.17 : 0, t, 0.07); L.lp.frequency.setTargetAtTime(220 + k * k * 2600, t, 0.08); for (const [o, r] of L.o) o.frequency.setTargetAtTime(dasar * r * (1 + k * 1.0), t, 0.08); L.b.frequency.setTargetAtTime(400 + k * 3400, t, 0.08); L.h.gain.setTargetAtTime(k > 0 ? (0.03 + k * 0.12) * desis : 0, t, 0.08);
+  }
+  setGemuruh(k) { if (this.ctx) this.gemuruh.gain.setTargetAtTime(Math.min(1.4, k), this.ctx.currentTime, 0.12); }
+  setAngin(k) { if (!this.ctx) return; const t = this.ctx.currentTime; this.angin.g.gain.setTargetAtTime(0.05 + k * 0.16, t, 0.4); this.angin.b.frequency.setTargetAtTime(300 + k * 500, t, 0.5); }
+  diam() { this.setIsi('kanan', 0); this.setIsi('kiri', 0); this.setGemuruh(0); }
+
+  // ---------------------------------------------------------------- ledakan berlapis: retak, dentum, badan, gemuruh, puing
+  ledak(s = 1, jauh = 40) {
+    if (!this.ctx) return; const tunda = Math.min(0.28, jauh / 340), v = Math.min(1.15, 0.45 + 0.4 * s) * (1 - Math.min(0.55, jauh / 260)), k = tunda;
+    this.desis(0.09, 3200, { vol: v * 0.9, tipe: 'highpass', kapan: k, ke: this.serak }); this.nada(120, 0.5, { vol: v * 1.0, kapan: k, geser: 0.24, ke: this.serak }); this.nada(56, 1.3 + s * 0.6, { vol: v, kapan: k + 0.015, geser: 0.42, gema: 0.25 }); this.desis(0.9 + s * 0.7, 2400, { vol: v * 0.85, tipe: 'lowpass', q: 0.6, kapan: k, f2: 90, ke: this.serak }); this.desis(2.2 + s, 380, { vol: v * 0.8, tipe: 'lowpass', q: 0.4, kapan: k + 0.05, f2: 45, coklat: true, gema: 0.8 });
+    for (let i = 0; i < 5 + s * 4; i++) this.desis(rnd(0.05, 0.16), rnd(500, 2600), { vol: v * rnd(0.05, 0.16), q: 3, kapan: k + rnd(0.35, 1.7), gema: 0.3 }); this._redamMusik(0.35, 0.9);
+  }
+  _redamMusik(k, lama) { const g = this.redam.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(k, t, 0.02); g.setTargetAtTime(1, t + lama * 0.5, lama * 0.5); }
+
+  main(nama, p = {}) {
+    if (!this.ctx) return; const t = this.ctx.currentTime, jeda = { hantam: 0.05, pecah: 0.07, runtuh: 0.25, klik: 0.03, percik: 0.04 }[nama] ?? 0.01; if ((this.batas[nama] || 0) > t) return; this.batas[nama] = t + jeda; const v = p.vol ?? 1, K = KERAS[nama] || 1, B = (l, f, o = {}) => this.desis(l, f, { ...o, vol: (o.vol ?? 0.4) * K }), N = (f, l, o = {}) => this.nada(f, l, { ...o, vol: (o.vol ?? 0.3) * K });
+    switch (nama) {
+      case 'klik': N(620, 0.07, { tipe: 'triangle', vol: 0.16, geser: 1.4 }); B(0.03, 4000, { vol: 0.08 }); break;
+      case 'hantam': N(rnd(60, 95), 0.3, { vol: 0.5 * v, geser: 0.5 }); B(0.28, rnd(300, 900), { vol: 0.42 * v, tipe: 'lowpass', gema: 0.15 }); B(0.05, 2400, { vol: 0.12 * v }); break;
+      case 'pecah': B(0.4, 1100, { vol: 0.42 * v, tipe: 'lowpass', f2: 200, gema: 0.2 }); for (let i = 0; i < 4; i++) B(0.07, rnd(700, 2600), { vol: 0.16 * v, q: 4, kapan: rnd(0, 0.25) }); break;
+      case 'runtuh': B(2.6, 520, { vol: 0.85 * v, tipe: 'lowpass', q: 0.4, f2: 70, coklat: true, gema: 0.6, masuk: 0.2 }); N(46, 2, { vol: 0.5 * v, kapan: 0.1, geser: 0.6 }); for (let i = 0; i < 9; i++) B(0.13, rnd(400, 1800), { vol: 0.2 * v, q: 2.5, kapan: 0.1 + i * 0.17, gema: 0.2 }); break;
+      case 'penuh': N(1180, 0.6, { vol: 0.12, gema: 0.6 }); N(1770, 0.5, { vol: 0.07, kapan: 0.03, gema: 0.6 }); break;
+      case 'batal': N(300, 0.25, { tipe: 'triangle', vol: 0.12, geser: 0.5 }); break;
+      case 'muncul': B(1.0, 300, { vol: 0.16, tipe: 'bandpass', f2: 1600, masuk: 0.3, gema: 0.3 }); N(196, 0.9, { vol: 0.08, geser: 1.5, gema: 0.4 }); break;
+      // --- kosmik
+      case 'pusaran': N(420, 0.7, { tipe: 'sawtooth', vol: 0.14, geser: 0.18, saring: 1600, gema: 0.5 }); B(0.8, 3200, { vol: 0.35, q: 2, f2: 240, gema: 0.4 }); N(70, 0.8, { vol: 0.5, geser: 0.6 }); break;
+      case 'menciut': N(60, 1.0, { tipe: 'sawtooth', vol: 0.2, geser: 7, saring: 2200, masuk: 0.7, gema: 0.5 }); B(1.0, 260, { vol: 0.4, q: 2.5, f2: 4200, masuk: 0.8 }); break;
+      case 'tembak': B(0.35, 5200, { vol: 0.5, q: 0.9, f2: 500, gema: 0.4 }); N(880, 0.3, { tipe: 'sawtooth', vol: 0.16, geser: 0.12, saring: 3200 }); N(120, 0.4, { vol: 0.7, geser: 0.4 }); break;
+      case 'gerhana': N(48, 3.0, { vol: 0.8, geser: 0.7, gema: 0.4 }); N(97, 2.4, { tipe: 'sawtooth', vol: 0.16, geser: 0.5, saring: 700, gema: 0.6 }); B(2.6, 200, { vol: 0.6, tipe: 'lowpass', f2: 3000, masuk: 1.4, coklat: true, gema: 0.5 }); for (const n of [74, 77, 81, 86]) N(hz(n), 2.2, { vol: 0.06, kapan: rnd(0, 0.15), gema: 0.9 }); break;
+      case 'tabir': for (const n of [62, 69, 74]) N(hz(n), 1.3, { vol: 0.09, gema: 0.7, masuk: 0.05 }); B(0.7, 1800, { vol: 0.12, q: 5, f2: 3600, gema: 0.6 }); break;
+      case 'tangkap': N(hz(86 + (Math.random() * 5 | 0)), 0.3, { vol: 0.07, gema: 0.5 }); break;
+      case 'hempas': B(0.6, 400, { vol: 0.7, q: 0.8, f2: 2600, gema: 0.4 }); N(90, 0.5, { vol: 0.8, geser: 0.35 }); break;
+      case 'wilayah': N(41, 5, { vol: 0.9, geser: 0.8, masuk: 0.3, gema: 0.5 }); for (const n of [50, 57, 62, 65, 69, 74]) N(hz(n), 4.6, { tipe: 'triangle', vol: 0.07, masuk: 0.6, kapan: rnd(0, 0.4), gema: 0.9 }); B(3, 120, { vol: 0.5, tipe: 'lowpass', f2: 2200, masuk: 1.6, coklat: true }); for (let i = 0; i < 3; i++) this.taiko(0.9, 0.15 + i * 0.32, 60 - i * 6); break;
+      case 'meteor': B(0.8, 2600, { vol: 0.22 * v, q: 1.6, f2: 300 }); N(rnd(700, 1100), 0.7, { vol: 0.05 * v, geser: 0.3 }); break;
+      // --- ninja
+      case 'segel': { const n = [57, 60, 62, 64, 67, 69][p.i || 0]; B(0.06, 1500, { vol: 0.5, q: 0.8 }); B(0.03, 5000, { vol: 0.25, tipe: 'highpass' }); this.petik(n, 0.42, 0.0, null, 0.997, 0.7); N(hz(n + 12), 0.4, { vol: 0.06, gema: 0.6 }); break; }
+      case 'jurusSiap': [57, 64, 69, 76].forEach((n, i) => this.petik(n, 0.34, i * 0.045, null, 0.998, 0.8)); this.taiko(0.8, 0.02, 70); N(hz(81), 0.9, { vol: 0.07, gema: 0.8 }); break;
+      case 'gagal': this.petik(50, 0.4, 0, null, 0.985, 0.5); this.petik(51, 0.4, 0.02, null, 0.985, 0.5); break;
+      case 'api': B(1.8, 500, { vol: 0.85, tipe: 'lowpass', f2: 1800, masuk: 0.12, coklat: true, gema: 0.3 }); B(1.5, 1400, { vol: 0.35, q: 0.7, f2: 500 }); for (let i = 0; i < 10; i++) B(0.03, rnd(1500, 4500), { vol: 0.18, q: 3, kapan: rnd(0.1, 1.5) }); break;
+      case 'petir': B(0.05, 6000, { vol: 0.9, tipe: 'highpass', ke: this.serak }); B(0.35, 3800, { vol: 0.8, q: 0.7, f2: 400, ke: this.serak }); for (let i = 0; i < 6; i++) B(0.04, rnd(2500, 7000), { vol: 0.4, q: 2, kapan: 0.03 + i * rnd(0.03, 0.06), ke: this.serak }); B(2.8, 500, { vol: 0.9, tipe: 'lowpass', kapan: 0.12, f2: 50, coklat: true, gema: 1 }); break;
+      case 'kicau': for (let i = 0; i < 7; i++) N(rnd(2200, 4200), 0.05, { tipe: 'square', vol: 0.03, kapan: i * 0.03, geser: rnd(0.6, 1.6) }); B(0.25, 5000, { vol: 0.08, q: 3 }); break;
+      case 'angin': B(0.5, 900, { vol: 0.7, q: 1.8, f2: 5200, gema: 0.3 }); B(0.9, 2400, { vol: 0.4, q: 3, f2: 600, kapan: 0.1 }); N(1900, 0.35, { vol: 0.07, geser: 0.5, kapan: 0.05, gema: 0.6 }); break;
+      case 'air': B(2.6, 420, { vol: 0.9, tipe: 'lowpass', f2: 1500, masuk: 0.7, gema: 0.4 }); B(2.4, 2600, { vol: 0.22, q: 0.5, masuk: 0.9 }); N(60, 2, { vol: 0.5, masuk: 0.5, geser: 0.7 }); break;
+      case 'tanah': N(42, 1.8, { vol: 1, geser: 0.6 }); B(1.8, 300, { vol: 1, tipe: 'lowpass', f2: 80, coklat: true, gema: 0.5 }); for (let i = 0; i < 8; i++) B(0.12, rnd(200, 900), { vol: 0.35, q: 2, kapan: i * 0.09 }); break;
+      case 'bayangan': B(0.5, 700, { vol: 0.35, tipe: 'lowpass', f2: 200, gema: 0.4 }); for (let i = 0; i < 5; i++) { B(0.10, 900, { vol: 0.3, tipe: 'lowpass', kapan: i * 0.07 }); this.petik(45 + i * 2, 0.2, i * 0.07, null, 0.98, 0.5); } break;
+      case 'tebas': B(0.18, 2200, { vol: 0.55, q: 1.4, f2: 7000 }); N(2400, 0.4, { vol: 0.05, gema: 0.5, geser: 0.9 }); break;
+      // --- permainan
+      case 'hitung': this.taiko(0.7, 0, 90); N(660, 0.2, { tipe: 'triangle', vol: 0.12 }); break;
+      case 'mulai': this.taiko(1, 0, 66); [62, 69, 74, 81].forEach((n, i) => N(hz(n), 0.8, { tipe: 'triangle', vol: 0.12, kapan: i * 0.05, gema: 0.6 })); break;
+      case 'bintang': N(hz(81 + (p.i || 0) * 4), 0.8, { tipe: 'triangle', vol: 0.18, gema: 0.6 }); N(hz(93 + (p.i || 0) * 4), 0.5, { vol: 0.07, kapan: 0.04, gema: 0.6 }); break;
+      case 'menang': [62, 66, 69, 74, 78, 81, 86].forEach((n, i) => N(hz(n), 0.9, { tipe: 'triangle', vol: 0.13, kapan: i * 0.09, gema: 0.6 })); this.taiko(0.9, 0); this.taiko(0.9, 0.36); this.taiko(1, 0.72); break;
+      case 'kalah': [62, 58, 55, 50].forEach((n, i) => N(hz(n), 0.8, { tipe: 'triangle', vol: 0.15, kapan: i * 0.22, gema: 0.6 })); this.taiko(0.7, 0.9, 55); break;
+      case 'waktu': N(980, 0.09, { tipe: 'square', vol: 0.05 }); break;
+    }
+  }
+
+  // ---------------------------------------------------------------- pengucap nama jurus (suara bawaan browser)
+  ucap(teks) {
+    if (!this.ucapOn || !this.on || !window.speechSynthesis) return; try { const S = speechSynthesis; if (!this._v) { const v = S.getVoices(); this._v = v.find(x => /^id/i.test(x.lang)) || v.find(x => /^ms/i.test(x.lang)) || null; } S.cancel(); const u = new SpeechSynthesisUtterance(teks); if (this._v) u.voice = this._v; u.lang = 'id-ID'; u.rate = 0.92; u.pitch = 0.55; u.volume = 1; S.speak(u); if (this.ctx) this._redamMusik(0.45, 1.4); } catch (e) { /* suara ucapan tidak tersedia */ }
+  }
+
+  // ---------------------------------------------------------------- musik: lapisan bertambah saat aksi memanas
+  _musik() {
+    const L = { kosmik: { bpm: 92, akor: [[50, 57, 62, 65], [46, 53, 58, 62], [48, 55, 60, 64], [45, 52, 57, 61]], lead: [74, -1, -1, 77, -1, 76, -1, 72, 74, -1, -1, -1, 69, -1, -1, -1, 70, -1, -1, 74, -1, 72, -1, 69, 67, -1, 69, -1, 64, -1, -1, -1] },
+      ninja: { bpm: 116, akor: [[45, 52, 57, 60], [45, 52, 57, 59], [41, 48, 53, 57], [40, 47, 52, 56]], lead: [69, -1, 72, 71, 69, -1, 64, -1, 65, -1, 64, -1, 60, 59, 57, -1, 57, -1, 59, 60, 64, -1, 65, 64, 69, -1, 71, -1, 72, 71, 69, -1] } }[this.lagu];
+    const m = this.mus, st = 60 / L.bpm / 4; this._berikut = this.ctx.currentTime + 0.1;
+    const detak = () => {
+      const C = this.ctx; if (C.state !== 'running') return; this._tegang += (this.tegang - this._tegang) * 0.03; if (this._berikut < C.currentTime) this._berikut = C.currentTime + 0.05;
+      while (this._berikut < C.currentTime + 0.3) {
+        const k = this._berikut - C.currentTime, i = this.langkah16, b = Math.floor(i / 16) % 4, s = i % 16, ak = L.akor[b], T = this._tegang; const N = (n, d, o) => this.nada(hz(n), d, { ke: m, kapan: k, ...o });
+        if (this.lagu === 'kosmik') {
+          if (s === 0) { for (const n of ak) { N(n, 60 / L.bpm * 4.4, { tipe: 'sawtooth', vol: 0.045, masuk: 0.7, saring: 520 + T * 1500, gema: 0.25 }); N(n + 0.07, 60 / L.bpm * 4.4, { tipe: 'sawtooth', vol: 0.04, masuk: 0.9, saring: 480 + T * 1200 }); } N(ak[0] - 12, 2.2, { vol: 0.34 }); }
+          if (s % 2 === 0) { const n = ak[[0, 2, 1, 3, 2, 1, 3, 2][s / 2]] + 24; N(n, 0.7, { vol: 0.05 + T * 0.03, gema: 0.35 }); }
+          const l = L.lead[i % 32]; if (l > 0 && (Math.floor(i / 64) % 2 === 1 || T > 0.5)) N(l + 12, 0.9, { tipe: 'triangle', vol: 0.075, gema: 0.5 });
+          if (T > 0.22) { if (s === 0 || s === 6 || s === 10) this.taiko(0.55 * T + 0.15, k, 62, m); if (s % 4 === 2) this.desis(0.05, 7000, { vol: 0.07 * T, kapan: k, ke: m, tipe: 'highpass' }); }
+          if (T > 0.55) { if (s % 2 === 0) N(ak[0] - 12 + (s % 8 === 6 ? 12 : 0), 0.18, { tipe: 'sawtooth', vol: 0.15 * T, saring: 700 }); if (s === 4 || s === 12) this.desis(0.16, 1700, { vol: 0.28 * T, kapan: k, ke: m, q: 0.8, gema: 0.15 }); }
+        } else {
+          if (s === 0) { N(ak[0] - 12, 1.6, { vol: 0.32 }); for (const n of ak) N(n + 12, 2, { tipe: 'triangle', vol: 0.028, masuk: 0.3, gema: 0.3 }); }
+          const pola = [0, -1, 2, -1, 1, 2, -1, 3, 0, -1, 2, 3, 1, -1, 2, -1][s]; if (pola >= 0) this.petik(ak[pola] + 12, 0.15 + (s % 4 === 0 ? 0.07 : 0), k, m, 0.994, 0.75);
+          const l = L.lead[i % 32]; if (l > 0 && (Math.floor(i / 64) % 2 === 1 || T > 0.45)) { this.petik(l + 12, 0.20, k, m, 0.996, 0.85); if (T > 0.4) { N(l + 12, 0.35, { vol: 0.06, masuk: 0.04, gema: 0.4 }); this.desis(0.25, hz(l + 24), { vol: 0.02, q: 9, kapan: k, ke: m }); } }
+          if (s === 0 || (s === 10 && T > 0.15)) this.taiko(0.42 + 0.35 * T, k, 70, m); if (T > 0.25 && (s === 6 || s === 12 || s === 14)) this.taiko(0.4 * T, k, 105, m); if (s % 4 === 2) this.desis(0.04, 6500, { vol: 0.05 + 0.05 * T, kapan: k, ke: m, tipe: 'highpass' }); if (T > 0.6 && s % 2 === 1) this.desis(0.03, 9000, { vol: 0.05 * T, kapan: k, ke: m, tipe: 'highpass' }); if (T > 0.5 && (s === 4 || s === 12)) this.desis(0.07, 1100, { vol: 0.35 * T, kapan: k, ke: m, q: 2.5 });
+        }
+        this._berikut += st; this.langkah16++;
+      }
+    }; setInterval(detak, 70);
+  }
+}

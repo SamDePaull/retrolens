@@ -10,10 +10,10 @@
 #   ./retrolens.sh off      -> matikan
 #   ./retrolens.sh status   -> cek sedang ON atau OFF
 #   ./retrolens.sh kamera   -> lihat semua kamera yang terdeteksi beserta nomornya
-#   ./retrolens.sh web      -> server web + pilih game di terminal: 1 SIHIR, 2 RACING TEAM, 3 MECHA RAKSASA
-#   ./retrolens.sh web mecha  -> langsung buka MECHA RAKSASA (juga: sihir, racing)
+#   ./retrolens.sh web      -> server web + pilih game di terminal: 1 SIHIR, 2 RACING TEAM, 3 MECHA RAKSASA, 4 TANGAN KOSMIK
+#   ./retrolens.sh web mecha  -> langsung buka MECHA RAKSASA (juga: sihir, racing, kosmik)
 #                              SIHIR: http://localhost:8765/web/   RACING TEAM: http://localhost:8765/web/racing/
-#                              MECHA RAKSASA: http://localhost:8765/web/mecha/
+#                              MECHA RAKSASA: http://localhost:8765/web/mecha/   TANGAN KOSMIK: http://localhost:8765/web/kosmik/
 #   ./retrolens.sh web off  -> matikan server web
 
 set -uo pipefail
@@ -171,17 +171,19 @@ web() {
   fi
   if [ -z "$(web_pids)" ]; then
     local py="python3"; [ -x "$PY" ] && py="$PY"
-    nohup "$py" -m http.server "$WEB_PORT" --bind 127.0.0.1 --directory "$DIR" >"$DIR/web.log" 2>&1 &
+    # antrean bawaan http.server cuma 5 koneksi: game dengan banyak berkas bisa gagal dimuat, jadi diperbesar
+    nohup "$py" -c 'import sys, functools, http.server as h; h.ThreadingHTTPServer.request_queue_size = 128; h.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), functools.partial(h.SimpleHTTPRequestHandler, directory=sys.argv[2])).serve_forever()' "$WEB_PORT" "$DIR" >"$DIR/web.log" 2>&1 &
     sleep 0.7
     if [ -z "$(web_pids)" ]; then echo "Server web gagal jalan, lihat $DIR/web.log"; exit 1; fi
   fi
-  # pilih game: dari argumen (sihir / racing / mecha / 1-3), atau ditanya kalau dijalankan di terminal
+  # pilih game: dari argumen (sihir / racing / mecha / kosmik / 1-4), atau ditanya kalau dijalankan di terminal
   if [ -z "$pilih" ] && [ -t 0 ]; then
     echo "Pilih game web:"
     echo "  1) SIHIR          sihir tangan: lingkaran rune, portal, bola api"
     echo "  2) RACING TEAM    rakit kendaraan 3D, kemudi dengan tangan"
     echo "  3) MECHA RAKSASA  jadi robot raksasa, gerak dengan badan"
-    printf "Nomor [1-3, Enter = 1]: "
+    echo "  4) TANGAN KOSMIK  pendekar penyihir: segel jari, ledakkan bangunan"
+    printf "Nomor [1-4, Enter = 1]: "
     read -r pilih || pilih=""
     pilih="$(printf '%s' "$pilih" | tr '[:upper:]' '[:lower:]' | tr -d ' ')"
   fi
@@ -189,12 +191,13 @@ web() {
   case "$pilih" in
     2|racing)  url="${WEB_URL}racing/"; judul="RACING TEAM" ;;
     3|mecha)   url="${WEB_URL}mecha/";  judul="MECHA RAKSASA" ;;
+    4|kosmik)  url="${WEB_URL}kosmik/"; judul="TANGAN KOSMIK" ;;
     ""|1|sihir) url="$WEB_URL";         judul="SIHIR" ;;
     *) echo "Pilihan '$pilih' tidak dikenal, membuka SIHIR."; url="$WEB_URL"; judul="SIHIR" ;;
   esac
   echo "Server web jalan (matikan: ./retrolens.sh web off). Membuka $judul: $url"
-  echo "Semua game: SIHIR $WEB_URL | RACING TEAM ${WEB_URL}racing/ | MECHA RAKSASA ${WEB_URL}mecha/"
-  echo "Langsung pilih lain kali: ./retrolens.sh web sihir | racing | mecha"
+  echo "Semua game: SIHIR $WEB_URL | RACING TEAM ${WEB_URL}racing/ | MECHA RAKSASA ${WEB_URL}mecha/ | TANGAN KOSMIK ${WEB_URL}kosmik/"
+  echo "Langsung pilih lain kali: ./retrolens.sh web sihir | racing | mecha | kosmik"
   echo "Pertama kali butuh internet untuk mengunduh three.js & MediaPipe."
   command -v open >/dev/null 2>&1 && open "$url"
 }
@@ -206,7 +209,7 @@ case "${1:-}" in
   kamera)     setup; "$PY" "$DIR/cek_kamera.py" "${@:2}" ;;
   web)        web "${2:-}" ;;
   *)
-    echo "Pakai: ./retrolens.sh on [cam | cam 1 | nomor | URL] [--virtual] | off | status | kamera | web [sihir | racing | mecha | off]"
+    echo "Pakai: ./retrolens.sh on [cam | cam 1 | nomor | URL] [--virtual] | off | status | kamera | web [sihir | racing | mecha | kosmik | off]"
     echo "  cam = kamera Mac, cam 1 = kamera iPhone, 0/1/2... = nomor kamera, atau URL stream HP"
     exit 1
     ;;
