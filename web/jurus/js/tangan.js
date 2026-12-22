@@ -164,6 +164,7 @@ const GAYA = {
     warna = mix(warna, uTepi, (1. - jariA) * punggung * (cincin(q, .0225, .0032)) * .55);
   `,
   ninja: /* glsl */`
+    if (vRest.y < -.066) discard;                       // sisanya tertutup lengan baju
     float punggung = smoothstep(.05, .45, vNRest.z), jariA = step(.5, vJari.w), al = vJari.y;
     // perban melilit telapak dan pangkal jari
     float batas = vJari.x < .5 ? .50 : .60;
@@ -219,7 +220,7 @@ export class Tangan3D {
         .replace('#include <emissivemap_fragment>', `
           float tepiC = pow(1. - max(dot(normalize(vNormal), normalize(vViewPosition)), 0.), 2.6);
           float alir = .72 + .28 * sin(vRest.y * 190. - uWaktu * 7.);
-          totalEmissiveRadiance += uCahaya * tato * (.10 + uDaya * 2.1 * alir) + uCahaya * tepiC * (.05 + uDaya * .38) + uCahaya * uKilap * (.05 + 1.1 * tepiC + .8 * tato);`);
+          totalEmissiveRadiance += uCahaya * tato * (.10 + uDaya * 2.1 * alir) + (uCahaya * tepiC * (.05 + uDaya * .38) + uCahaya * uKilap * (.05 + 1.1 * tepiC + .8 * tato)) * ${gaya === 'ninja' ? '.36' : '1.'};`);
     };
     mat.customProgramCacheKey = () => 'tangan-' + gaya;
     this.mesh = new THREE.Mesh(bentukTangan(), mat);
@@ -238,7 +239,7 @@ export class Tangan3D {
     const seg = 28, bar = 14, pos = [], idx = [], uv = [];
     for (let j = 0; j <= bar; j++) for (let i = 0; i <= seg; i++) {
       const t = j / bar, a = i / seg * Math.PI * 2;
-      const mulut = gaya === 'kosmik' ? 0.052 : 0.033;
+      const mulut = gaya === 'kosmik' ? 0.052 : 0.041;
       const r = mulut + t * (gaya === 'kosmik' ? 0.026 : 0.022) + Math.sin(a * 5 + t * 9) * 0.0022 * (0.3 + t) + Math.sin(a * 3 - t * 5) * 0.0018;
       pos.push(Math.cos(a) * r, -0.040 - t * 0.34, Math.sin(a) * r * 0.86); uv.push(i / seg, t);
       if (j < bar && i < seg) { const k = j * (seg + 1) + i; idx.push(k, k + 1, k + seg + 1, k + 1, k + seg + 2, k + seg + 1); }

@@ -263,8 +263,8 @@ Pengaturan bersama (pemandangan di belakang badan, kepekatan latar, ketajaman ef
 Tangan penyihir di browser dengan GPU: ratusan ribu percikan api, lingkaran rune 3D, portal ke dunia lain, pendar (bloom) sinematik.
 
 ```bash
-./retrolens.sh web        # nyalakan server web lalu pilih game: 1 SIHIR, 2 RACING TEAM, 3 MECHA RAKSASA, 4 TANGAN KOSMIK
-./retrolens.sh web sihir  # langsung buka SIHIR di http://localhost:8765/web/ (juga: racing, mecha, kosmik)
+./retrolens.sh web        # nyalakan server web lalu pilih game: 1 SIHIR, 2 RACING TEAM, 3 MECHA RAKSASA, 4 TANGAN KOSMIK, 5 ENAM SEGEL
+./retrolens.sh web sihir  # langsung buka SIHIR di http://localhost:8765/web/ (juga: racing, mecha, kosmik, ninja)
 ./retrolens.sh web off    # matikan
 ```
 
@@ -330,6 +330,33 @@ Berdiri di padang rumput senja, bentuk segel dengan jari di depan kamera, isi te
 | Telunjuk + jari tengah disilangkan | **Wilayah Hujan Bintang**: langit berganti, bintang jatuh mengikuti bidikan |
 
 Tahan segel sampai lingkaran bidik penuh, lalu **dorong tangan ke arah kamera** atau **buka telapak dengan cepat**. Pusaran di satu tangan dan Ledak Fajar di tangan lain, dekatkan = Tombak Gerhana yang lebih besar. Tanpa kamera: arahkan dengan tetikus, tahan `1` sampai `5`, lepas untuk menembak. `V` sudut pandang, `M` suara, `F` layar penuh, `R` ulang, `Esc` jeda. Kalau laptop terasa berat, pilih grafis Sedang atau Hemat di Pengaturan. Mesin bersama untuk game jurus ada di `web/jurus/`.
+
+### ENAM SEGEL (game pendekar ninja 3D, versi web)
+Padang rumput pagi, tangan berbalut kain, dan enam segel. Rangkai dua atau tiga segel di depan kamera, lalu buka telapak ke arah sasaran. Urutan yang berbeda memanggil jurus yang berbeda. Mode TANTANGAN (latihan + 8 babak) dan BEBAS, sudut pandang dari mata atau dari belakang bahu.
+
+```bash
+./retrolens.sh web ninja   # atau ./retrolens.sh web lalu pilih 5; alamatnya http://localhost:8765/web/ninja/
+```
+
+| Tombol | Segel | Bentuk tangan |
+|---|---|---|
+| `1` | Batu | Kepal |
+| `2` | Jarum | Telunjuk saja |
+| `3` | Bilah | Telunjuk + jari tengah renggang (V) |
+| `4` | Tanduk | Telunjuk + kelingking |
+| `5` | Simpul | Telunjuk + jari tengah disilangkan |
+| `6` | Tetes | Ujung jempol bertemu telunjuk |
+
+| Urutan | Jurus |
+|---|---|
+| Jarum, Bilah (`2 3`) | **Lidah Bara**: semburan api mengikuti arah tangan, bisa disapukan |
+| Bilah, Jarum (`3 2`) | **Palu Petir**: langit menghantam sasaran lalu merambat ke bangunan terdekat |
+| Tanduk, Bilah (`4 3`) | **Sabit Angin**: bangunan terpotong, bagian atasnya meluncur jatuh |
+| Tetes, Simpul, Bilah (`6 5 3`) | **Ombak Mengamuk**: ombak setinggi rumah menyapu padang |
+| Batu, Tanduk, Batu (`1 4 1`) | **Tinju Bumi**: tinju batu raksasa dari bawah tanah |
+| Simpul, Batu, Simpul (`5 1 5`) | **Kembar Bayangan**: kembaranmu menirukan jurus berikutnya selama 14 detik |
+
+Rangkaian yang cepat langsung bertenaga penuh. Tanpa kamera: tekan angka sesuai urutan lalu klik sasaran, `X` membatalkan. Tombol lain sama dengan TANGAN KOSMIK.
 
 ### Rekam gestur (menyetel kepekaan)
 Tekan **k** untuk mulai/berhenti merekam titik-titik tangan (tanpa video) ke `hasil/gestur_*.jsonl`. Sambil merekam, lakukan gerakan yang biasa kamu pakai: mencubit-membuka, mengepal-membuka, menghentak, memukul ke depan. Lalu jalankan

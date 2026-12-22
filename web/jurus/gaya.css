@@ -34,7 +34,7 @@ h2{font-size:clamp(30px,4.6vw,46px)}
 
 #menu{justify-content:flex-end;align-items:flex-start;gap:20px;background:linear-gradient(90deg,var(--bayang),transparent 62%)}
 #menu .judul h1{font-size:clamp(52px,10.5vmin,118px);letter-spacing:-.01em;line-height:.96;text-shadow:0 3px 26px var(--bayang)}
-#menu .judul p{margin:14px 0 0;max-width:30em;font-size:clamp(16px,2.2vmin,20px);text-shadow:0 1px 10px var(--bayang)}
+#menu .judul p{margin:18px 0 0;max-width:30em;font-size:clamp(16px,2.2vmin,20px);text-shadow:0 1px 10px var(--bayang)}
 .mode{display:flex;flex-wrap:wrap;gap:10px;width:min(560px,100%)}
 .mode button{flex:1 1 230px;text-align:left;padding:14px 18px;border-radius:var(--sudut);background:var(--kaca);box-shadow:inset 0 0 0 1.5px transparent;transition:background .15s}
 .mode b{display:block;font:var(--tebal) 21px/1.2 var(--tajuk)}
@@ -45,7 +45,7 @@ h2{font-size:clamp(30px,4.6vw,46px)}
 #m-kabar:empty{display:none}
 
 /* cara main */
-.pengantar{margin:0 auto;font-size:17px;padding-right:max(0px,100% - 66ch)}
+.pengantar{margin:0 auto;font-size:17px;padding-right:max(0px,min(1080px,100%) - 66ch)}
 .kartu{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:26px 34px}
 .kartu article{display:grid;grid-template-columns:86px minmax(0,1fr);gap:2px 18px;align-items:start;align-content:start;grid-template-rows:auto auto 1fr}
 .kartu article>svg,.kartu article>.deret{grid-row:span 3;width:86px;height:auto;color:var(--w)}
@@ -69,7 +69,7 @@ legend{padding:0;margin-bottom:8px;font-weight:700}
 
 /* babak */
 #daftar{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px}
-#daftar button{display:grid;grid-template-columns:auto 1fr auto;gap:2px 14px;text-align:left;padding:16px 18px;border-radius:var(--sudut);background:var(--kaca);align-items:center}
+#daftar button{align-content:center;display:grid;grid-template-columns:auto 1fr auto;gap:2px 14px;text-align:left;padding:16px 18px;border-radius:var(--sudut);background:var(--kaca);align-items:center}
 #daftar button:hover:not(:disabled){background:var(--kaca2)}
 #daftar button:disabled{opacity:.45}
 #daftar .no{grid-row:span 2;font:var(--tebal) 30px/1 var(--tajuk);color:var(--aksen);min-width:30px}
@@ -145,8 +145,8 @@ body[data-keadaan=menu] #pratinjau{opacity:1;visibility:visible}
 #apung b{position:absolute;left:0;top:0;font:var(--tebal) 30px/1 var(--tajuk);text-shadow:0 2px 8px #000}
 #apung b.salah{color:var(--bahaya)}
 
-#spanduk{position:absolute;left:0;right:0;top:20%;text-align:center;opacity:0;visibility:hidden;color:var(--gading)}
-#spanduk strong{display:block;font:var(--tebal) clamp(42px,11.5vmin,124px)/1 var(--tajuk);text-shadow:0 0 40px var(--w),0 4px 18px rgba(0,0,0,.7);letter-spacing:.02em}
+#spanduk{position:absolute;left:0;right:0;top:12%;text-align:center;opacity:0;visibility:hidden;color:var(--gading)}
+#spanduk strong{display:block;font:var(--tebal) clamp(36px,9vmin,98px)/1 var(--tajuk);text-shadow:0 0 40px var(--w),0 4px 18px rgba(0,0,0,.7);letter-spacing:.02em}
 #spanduk span{display:inline-block;margin-top:12px;font-weight:700;font-size:clamp(15px,2.3vmin,21px);text-shadow:0 1px 8px #000}
 #spanduk.main{visibility:visible;animation:hentak 1.55s both}
 @keyframes hentak{0%{opacity:0;transform:scale(1.7);letter-spacing:.2em}9%{opacity:1;transform:scale(.97)}14%{transform:none}74%{opacity:1;transform:scale(1.03)}100%{opacity:0;transform:scale(1.09)}}

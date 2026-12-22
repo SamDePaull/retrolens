@@ -206,6 +206,7 @@ export class Kota {
   tebas(b, titik, normal, arah, sebab = null) {
     const sisi = c => _v.subVectors(this.posisi(c, _w), titik).dot(normal); let putus = 0; const S = new Map(); for (const c of b.isi) S.set(c, sisi(c));
     for (const c of b.isi) if (c.diam) c.tetangga = c.tetangga.filter(t => { const ok = S.get(c) * S.get(t) > 0; if (!ok) putus++; return ok; });
+    if (putus) for (const c of b.isi) if (S.get(c) > 0) c.akar = false;   // tiang yang terpotong tidak lagi menopang bagian atas
     if (putus) { b.cek = true; b.sebab = sebab; b.geser = { arah: arah.clone(), n: normal.clone() }; } return putus;
   }
 

@@ -10,7 +10,8 @@ const SKALA = 1.28, DALAM = 0.66;
 export class Pemain {
   // alias: bentuk mentah -> segel permainan, mis. { bulan: 'jentik' }
   constructor(mesin, { gaya, warna, alias = {}, aktif = [] }) {
-    this.m = mesin; this.gaya = gaya; this.alias = alias; this.aktif = new Set(aktif); this.sumber = 'tikus'; this.t = 0;
+    this.sinar = gaya === 'ninja' ? 0.07 : 0.20;   // balutan putih mudah silau
+    this.m = mesin; this.gaya = gaya; this.alias = alias; this.aktif = new Set(aktif); this.sumber = 'tikus'; this.t = 0; this.izinLepas = null; this.tunggu = { ganti: 0.20, baru: 0.10 };   // izinLepas(tangan): game boleh menahan pelepasan; tunggu: detik sebelum segel baru diakui
     this.tikus = { x: 0.5, y: 0.45, tahan: null, hidup: true, lepas: false };
     this.tangan = {}; for (const sisi of ['kanan', 'kiri']) {
       const model = new Tangan3D(gaya, warna, sisi); mesin.scene.add(model.grup); const lampu = new THREE.PointLight('#fff', 0, 5, 1.8); mesin.scene.add(lampu);
@@ -28,7 +29,7 @@ export class Pemain {
     const ada = { kanan: null, kiri: null }; for (const d of daftar) ada[d.sisi] = d;
     for (const sisi of ['kanan', 'kiri']) {
       const h = this.tangan[sisi], d = ada[sisi]; h.lepas = false; h.tunda = Math.max(0, h.tunda - dt);
-      if (!d) { h.hilang += dt; h.ada = h.hilang < 0.35; if (h.hilang > 0.12 && h.segel && h.tumbuh > 1.10 && h.sejak > 0.3) this._lepas(h); if (h.hilang > 0.45) { h.segel = null; h.kandidat = null; h.hasil = null; h.riwayat = []; } continue; }
+      if (!d) { h.hilang += dt; h.ada = h.hilang < 0.35; if (h.hilang > 0.12 && h.segel && h.tumbuh > 1.10 && h.sejak > 0.3 && (!this.izinLepas || this.izinLepas(h))) this._lepas(h); if (h.hilang > 0.45) { h.segel = null; h.kandidat = null; h.hasil = null; h.riwayat = []; } continue; }
       if (h.hilang > 0.45) { h.riwayat = []; h.px = d.lm[9].x; h.py = d.lm[9].y; } h.hilang = 0; h.ada = true; if (!h.halus || h.hadir < 0.05 || h.halus.length !== 21) h.halus = d.dunia.map(p => [...p]); else { const kh = 1 - Math.exp(-dt * 30); h.halus.forEach((p, i) => { for (let a = 0; a < 3; a++) p[a] += (d.dunia[i][a] - p[a]) * kh; }); } h.titik = h.halus; const L = d.lm, A = d.aspek;
       const jr = (a, b) => Math.hypot((L[a].x - L[b].x) * A, L[a].y - L[b].y), uk = Math.max(jr(0, 9), jr(5, 17) * 1.62, jr(0, 5)); const cx = (L[0].x + L[5].x + L[9].x + L[13].x + L[17].x) / 5, cy = (L[0].y + L[5].y + L[9].y + L[13].y + L[17].y) / 5;
       const kp = 1 - Math.exp(-dt * 26); h.px += (cx - h.px) * kp; h.py += (cy - h.py) * kp; h.ukuran += (uk - h.ukuran) * kp; const k = h.hasil = kenali(d.dunia, h.hasil, L, A), s = this.segelDari(k.segel); h.mentah = k.segel;
@@ -39,11 +40,11 @@ export class Pemain {
       h.riwayat.push([this.t, uk]); while (h.riwayat.length > 2 && this.t - h.riwayat[0][0] > 0.30) h.riwayat.shift(); const kecil = Math.min(...h.riwayat.map(r => r[1])); h.tumbuh = uk / kecil;
       const baru = d.no !== h.noLalu; h.noLalu = d.no; if (s === h.kandidat) { h.tKand += dt; if (baru) h.nKand++; } else { h.kandidat = s; h.tKand = 0; h.nKand = 1; h.mentahSejak = this.t; }
       if (h.segel) h.sejak += dt;
-      if (h.segel && h.sejak > 0.22 && h.tunda <= 0) {
+      if (h.segel && h.sejak > 0.22 && h.tunda <= 0 && (!this.izinLepas || this.izinLepas(h))) {
         const terbuka = k.segel === 'telapak' || (h.segel === 'jentik' && (k.segel === 'telunjuk' || k.segel === 'tiga' || k.segel === 'dua'));
         if (h.tumbuh > 1.19 || (h.segel !== 'telapak' && terbuka && h.tKand > 0.045 && h.nKand > 1)) { this._lepas(h); continue; }
       }
-      const sabar = !s ? 0.30 : h.segel ? 0.20 : 0.10; if (s !== h.segel && h.tKand > sabar && h.nKand > 1 && h.tunda <= 0) { h.segel = s; h.sejak = 0; h.riwayat = [[this.t, uk]]; }
+      const sabar = !s ? 0.30 : h.segel ? this.tunggu.ganti : this.tunggu.baru; if (s !== h.segel && h.tKand > sabar && h.nKand > 1 && h.tunda <= 0) { h.segel = s; h.sejak = 0; h.riwayat = [[this.t, uk]]; }
     }
   }
   _lepas(h) { h.lepas = true; h.segelLepas = h.segel; h.tunda = 0.55; h.riwayat = []; h.vUlur = 7; h.tumbuh = 1; h.segel = null; h.sejak = 0; h.kandidat = null; h.tKand = 0; }
@@ -73,7 +74,7 @@ export class Pemain {
       const sk = SKALA * sempit * (1 + (1.42 - 1) * c); g.scale.setScalar(sk); g.quaternion.copy(q1).slerp(q3, c); g.position.copy(depan).lerp(dada, c); const pus = _c.addVectors(S[0], S[9]).multiplyScalar(0.5 * sk).applyQuaternion(g.quaternion); g.position.sub(pus); g.updateMatrixWorld(true);
       h.telapak.addVectors(S[0], S[9]).add(S[5]).add(S[17]).multiplyScalar(0.25); h.telapak.z -= 0.05; g.localToWorld(h.telapak);
       const s = h.segel || h.segelLepas; if (s === 'telunjuk') h.ujung.copy(S[8]).y += 0.028; else if (s === 'dua') h.ujung.addVectors(S[8], S[12]).multiplyScalar(0.5).y += 0.030; else if (s === 'silang') h.ujung.addVectors(S[8], S[12]).multiplyScalar(0.5).y += 0.03; else if (s === 'jentik') { h.ujung.addVectors(S[4], S[8]).multiplyScalar(0.5); h.ujung.y += 0.035; h.ujung.z -= 0.03; } else { h.ujung.addVectors(S[0], S[9]).multiplyScalar(0.5); h.ujung.z -= 0.09; h.ujung.y += 0.05; } g.localToWorld(h.ujung);
-      h.lampu.position.copy(h.ujung).addScaledVector(_c.set(0, 0, 1).applyQuaternion(cam.quaternion), 0.12); h.lampu.color.copy(h.warna); h.lampu.intensity = h.isi * 0.20 * (0.85 + 0.15 * Math.sin(this.t * 31)) * h.hadir;
+      h.lampu.position.copy(h.ujung).addScaledVector(_c.set(0, 0, 1).applyQuaternion(cam.quaternion), 0.12); h.lampu.color.copy(h.warna); h.lampu.intensity = h.isi * this.sinar * (0.85 + 0.15 * Math.sin(this.t * 31)) * h.hadir;
       this._lengan(h, dada, c);
     }
     this._gerakBadan(dtN, c);

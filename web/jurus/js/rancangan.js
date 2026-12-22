@@ -4,7 +4,7 @@ export const POLA = { polos: 0, bata: 1, kayu: 2, genteng: 3, jendela: 4, batu: 
 
 export const PALET = {
   senja: { dinding: ['#e6cfa4', '#d8b98a', '#c9d0bd', '#e0b79a'], atap: ['#b4532f', '#2f6d68', '#8a3f2c', '#3f5c62'], kayu: '#54392a', batu: ['#a5a294', '#8f9188', '#b3aa93'], emas: '#e0ac4a', kristal: '#7af0c4' },
-  pagi: { dinding: ['#f3efe2', '#e9e2cc', '#dfe7e2'], atap: ['#37474f', '#2f5d56', '#7c3b34', '#40506b'], kayu: '#6b4630', batu: ['#a9aca3', '#8d948f', '#b9b5a4'], emas: '#d9a63c', kristal: '#ff9a4a' },
+  pagi: { dinding: ['#f3efe2', '#e9e2cc', '#dfe7e2'], atap: ['#37474f', '#2f5d56', '#7c3b34', '#40506b'], kayu: '#6b4630', batu: ['#a9aca3', '#8d948f', '#b9b5a4'], emas: '#d9a63c', kristal: '#ff9a4a', gerbang: '#c4412a' },
 };
 
 class Susun {
@@ -93,7 +93,7 @@ export const RANCANGAN = {
     S.pusatPutar = pusat;
   },
   gerbang(S) {
-    const w = S.p.atap[0];
+    const w = S.p.gerbang || S.p.atap[0];
     for (const s of [-1, 1]) { S.k(s * 4.6, 0, 0, 2.1, 1.2, 2.1, S.p.batu[0], POLA.batu); for (let k = 0; k < 5; k++) S.k(s * (4.6 - k * 0.06), 1.35 + k * 1.5, 0, 1.15, 1.5, 1.15, w, POLA.polos, { geo: 'silinder' }); }
     for (let i = 0; i < 5; i++) S.k(-4.4 + i * 2.2, 6.3, 0, 2.2, 0.75, 0.7, w, POLA.polos);
     for (let i = 0; i < 7; i++) { const x = -6.6 + i * 2.2; S.k(x, 8.45 + Math.abs(x) ** 2 * 0.012, 0, 2.25, 0.8, 1.3, w, POLA.polos, { rz: x * 0.022 }); S.k(x, 9.1 + Math.abs(x) ** 2 * 0.012, 0, 2.3, 0.42, 1.9, '#2b3236', POLA.genteng, { rz: x * 0.022 }); }

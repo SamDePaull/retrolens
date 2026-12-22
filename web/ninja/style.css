@@ -1,0 +1,73 @@
+/* Kertas, tinta, dan cap merah. Latar permainan terang, jadi tulisan memakai tinta di atas kertas. */
+:root{--tinta:#f5eedd;--gading:#1c2129;--aksen:#b2301b;--bintang:#c98512;--bahaya:#a81f0c;--tepi:rgba(28,33,41,.26);--kaca:rgba(245,238,221,.80);--kaca2:rgba(255,251,240,.96);--kaca3:rgba(245,238,221,.92);--tirai:rgba(243,235,215,.965);--bayang:rgba(245,238,221,.88);--bayang2:rgba(245,238,221,.95);--sudut:3px;--tajuk:"Reggae One","Hiragino Kaku Gothic StdN",Impact,sans-serif;--tebal:400;--badan:"Zen Kaku Gothic New","Hiragino Sans",system-ui,sans-serif;--sela:#f5eedd}
+html,body{background:#cfe3df}
+h1,h2{letter-spacing:.01em}
+#menu{background:linear-gradient(90deg,rgba(245,238,221,.93),rgba(245,238,221,.70) 34%,transparent 62%)}
+#menu .judul h1{color:var(--gading);text-shadow:none;letter-spacing:.02em;font-size:clamp(56px,11.5vmin,128px)}
+#menu .judul p{text-shadow:none}
+.kartu h3,.kartu .deret svg{color:var(--gading)}
+.kartu article.lebar{border-left:6px solid var(--w);padding-left:16px}
+.kartu .deret{gap:8px}
+.kartu article.lebar{grid-template-rows:none;gap:4px}
+.kartu article>.deret{grid-row:auto;width:auto}
+.kartu .deret svg{width:46px;height:56px;flex:none}
+.kartu .urutan{font-weight:700}
+.segel6{grid-column:1/-1;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.segel6 li{background:var(--kaca2);border-radius:var(--sudut);padding:12px 12px 14px;display:grid;justify-items:start;align-content:start;gap:2px;position:relative}
+.segel6 svg{height:76px;width:auto}
+.segel6 b{font:var(--tebal) 20px/1.2 var(--tajuk)}
+.segel6 small{font-size:14px;line-height:1.35}
+.segel6 kbd{position:absolute;right:10px;top:10px}
+
+#kunci b,#pratinjau figcaption{text-shadow:0 0 4px var(--tinta),0 0 10px var(--tinta),0 0 2px var(--tinta)}
+#kunci i{filter:drop-shadow(0 0 3px rgba(255,251,240,.9))}
+#kunci span{background:rgba(255,251,240,.8)}
+#kunci em{background:var(--aksen)}
+#apung b{text-shadow:0 0 6px var(--tinta),0 0 14px var(--tinta)}
+.bidik .alas{stroke:#fffaf0;stroke-width:2.6;opacity:.95}
+.bidik .titik{fill:#fffaf0}
+#hitung span,#hitung p{text-shadow:0 0 30px var(--tinta),0 0 10px var(--tinta)}
+#petunjuk{bottom:clamp(196px,29vmin,236px)}
+#pratinjau button{background:var(--kaca2)}
+
+/* nama jurus: sapuan kuas tinta dengan garis warna unsur */
+#spanduk{top:9%}
+#spanduk strong{display:inline-block;font-size:clamp(30px,7.2vmin,76px);color:#fffaf0;text-shadow:none;letter-spacing:.03em;padding:.14em .72em .20em .62em;background:#1c2129;clip-path:polygon(1.5% 16%,9% 5%,24% 9%,45% 2%,68% 7%,88% 1%,99% 12%,97.5% 38%,100% 60%,96% 88%,78% 94%,58% 90%,38% 99%,17% 92%,4% 97%,0 70%,2.2% 44%)}
+#spanduk span{display:table;margin:-.5em auto 0;position:relative;color:#1c2129;text-shadow:none;background:var(--w);padding:5px 18px 6px}
+
+/* segel di bawah */
+#bilah button{color:var(--gading)}
+#bilah button kbd{color:var(--gading);background:transparent;box-shadow:none}
+#bilah button.nyala{background:var(--gading);color:var(--tinta);--sela:#1c2129}
+#bilah button.nyala :is(span,kbd){color:var(--tinta)}
+#bilah button.berikut{box-shadow:inset 0 0 0 3px var(--aksen);background:var(--kaca2);transform:translateY(-5px)}
+
+/* daftar jurus */
+#gulungan{list-style:none;margin:0;padding:0;position:absolute;left:clamp(14px,2.4vw,30px);top:104px;display:grid;gap:5px;width:204px;opacity:0;visibility:hidden;transition:opacity .35s}
+body[data-keadaan=main] #gulungan{opacity:1;visibility:visible}
+#gulungan li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:5px 8px 5px 11px;background:var(--kaca);border-left:5px solid var(--w);border-radius:0 var(--sudut) var(--sudut) 0;transition:opacity .16s,transform .16s,background .16s;position:relative}
+#gulungan b{font:700 14px/1.15 var(--badan)}
+#gulungan span{display:flex;gap:2px}
+#gulungan i{width:25px;height:30px;display:grid;place-items:center;border-radius:2px;--sela:#f5eedd}
+#gulungan svg{height:28px;width:auto}
+#gulungan i.sudah{background:var(--gading);color:var(--tinta);--sela:#1c2129}
+#gulungan .jalan{background:var(--kaca2);transform:translateX(7px)}
+#gulungan .redup{opacity:.50}
+#gulungan .tutup{display:none}
+#gulungan .tunggu::after{content:"";position:absolute;inset:auto 0 0 0;height:3px;background:var(--w);transform:scaleX(var(--d));transform-origin:left}
+
+/* rangkaian yang sedang dibentuk */
+#rangkai{position:absolute;left:50%;bottom:clamp(120px,17.5vmin,152px);transform:translateX(-50%);display:flex;align-items:center;gap:7px;opacity:0;visibility:hidden}
+body[data-keadaan=main] #rangkai.ada{opacity:1;visibility:visible}
+#rangkai i{width:50px;height:58px;display:grid;place-items:center;background:#f5eedd;box-shadow:inset 0 0 0 3px #1c2129;border-radius:var(--sudut);animation:cap .22s both}
+#rangkai svg{height:48px;width:auto;color:#1c2129}
+#rangkai i.jadi{background:var(--w);box-shadow:inset 0 0 0 3px #1c2129;--sela:var(--w);animation:none}
+#rangkai b{font:var(--tebal) 25px/1 var(--tajuk);background:#1c2129;color:#fffaf0;padding:10px 16px 12px;white-space:nowrap}
+
+@media(max-width:760px){
+  #gulungan{left:8px;right:60px;top:auto;bottom:182px;width:auto;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  #gulungan li{grid-template-columns:1fr;gap:1px;padding:4px 5px 4px 7px}#gulungan b{font-size:12px;overflow-wrap:anywhere}#gulungan i{width:19px;height:22px}#gulungan svg{height:21px}#gulungan .jalan{transform:translateY(-4px)}
+  #rangkai{bottom:112px}#rangkai i{width:38px;height:44px}#rangkai svg{height:36px}#rangkai b{font-size:18px;padding:8px 10px}#petunjuk{bottom:300px}#pratinjau{bottom:auto;top:104px;left:8px;width:110px}
+  #menu{background:linear-gradient(0deg,rgba(245,238,221,.96) 46%,rgba(245,238,221,.75) 64%,transparent)}
+}
+@media(max-height:520px){#gulungan{top:67px;bottom:auto;left:10px;right:auto;width:176px;grid-template-columns:1fr;gap:2px}#gulungan li{grid-template-columns:minmax(0,1fr) auto;padding:1px 6px 1px 8px}#gulungan b{font-size:12px}#gulungan i{width:18px;height:21px}#gulungan svg{height:20px}#hud .kiri{max-width:46vw}#rangkai{bottom:84px}#rangkai i{width:32px;height:38px}#rangkai svg{height:30px}#rangkai b{font-size:17px;padding:7px 10px}#petunjuk{bottom:132px}}

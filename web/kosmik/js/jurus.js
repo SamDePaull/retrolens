@@ -1,6 +1,7 @@
 // Lima jurus TANGAN KOSMIK: wujud tenaga di ujung jari, cara lepas, dan akibatnya pada kota.
 import { V, jepit, tinggi, THREE } from 'jurus/permainan.js';
 import { DERAU3 } from 'jurus/efek.js';
+import { Kendali } from 'jurus/kendali.js';
 
 export const JURUS = [
   { id: 'tabir', segel: 'telapak', nama: 'Tabir Sunyi', arti: 'semua yang jatuh berhenti di depan telapak', warna: '#e4efe2', penuh: 1.3, min: 0.12, dasar: 98, desis: 0.15 },
@@ -28,9 +29,9 @@ export function cakram(m, jenis, warna) {
   const o = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); o.frustumCulled = false; o.renderOrder = 7; o.u = mat.uniforms; return o;
 }
 
-export class Kosmik {
+export class Kosmik extends Kendali {
   constructor(G) {
-    this.G = G; this.m = G.mesin; this.E = G.mesin.efek; this.K = G.mesin.kota; this.S = G.suara; this.P = G.pemain; this.pilih = 2; this.hitungan = {}; this.daya = 1; this.izin = null; this.dingin = 0; this.wil = null; this.lensaTangan = []; this.aktif = [];
+    super(G); this.pilih = 2; this.daya = 1; this.dingin = 0; this.wil = null;
     this.muatan = {}; for (const s of ['kanan', 'kiri']) { const a = {}; JURUS.forEach((j, i) => { const o = cakram(this.m, i, j.warna); o.visible = false; this.m.scene.add(o); a[j.id] = o; }); const orb = [cakram(this.m, 1, JURUS[1].warna), cakram(this.m, 2, JURUS[2].warna)]; orb.forEach(o => { o.visible = false; this.m.scene.add(o); }); this.muatan[s] = { ...a, orb }; }
     this._bilah();
   }
@@ -44,22 +45,16 @@ export class Kosmik {
   tombol(i, turun) { if (i >= JURUS.length) return; if (turun) { if (!this.bolehJurus(JURUS[i])) { this.S.main('batal'); this.G.petunjuk(this.izin && !this.izin.includes(JURUS[i].id) ? 'Jurus ini tidak dipakai di babak ini' : 'Tenaganya belum penuh', 1.6); return; } this.pilih = i; this.P.tikus.tahan = JURUS[i].segel; } else if (this.P.tikus.tahan === JURUS[i].segel) this.P.tikus.tahan = null; }
   tekan(turun) { const j = JURUS[this.pilih]; if (turun) { if (this.bolehJurus(j)) this.P.tikus.tahan = j.segel; else { this.S.main('batal'); this.G.petunjuk('Tenaganya belum penuh', 1.4); } } else this.P.tikus.tahan = null; }
   batal() { this.P.tikus.tahan = null; for (const h of Object.values(this.P.tangan)) { h.segel = null; h.tunda = 0.3; } this.S.main('batal'); }
-  tampilBidik(h) { return this.P.sumber === 'tikus' ? h.sisi === 'kanan' : h.ada; }
-  utama() { const { kanan: a, kiri: b } = this.P.tangan; if (this.P.sumber === 'tikus') return a; return b.ada && b.isi > a.isi ? b : a.ada || !b.ada ? a : b; }
 
-  // titik sasaran: bangunan terkunci di arah bidik, atau tanah
-  sasaran(h) {
-    const s = this.m.sinar(h.bidik.x, h.bidik.y), b = this.K.bidik(s.asal, s.arah); if (b) { const d = V().subVectors(b.pusat, s.asal).dot(s.arah), p = s.asal.clone().addScaledVector(s.arah, d); const y0 = b.melayang ? b.pos.y - 2 : tinggi(b.x, b.z) + 1.6; p.x = jepit(p.x, b.pusat.x - b.jari * 0.5, b.pusat.x + b.jari * 0.5); p.z = b.pusat.z + b.jari * 0.35; p.y = jepit(p.y, y0, b.pos.y + b.tinggi * 0.8); return { b, p, arah: s.arah }; } return { b: null, p: this.m.titikTanah(s.asal, s.arah), arah: s.arah };
-  }
 
-  bersih() { this.S.diam(); for (const m of Object.values(this.muatan)) { for (const j of JURUS) m[j.id].visible = false; m.orb.forEach(o => { o.visible = false; }); } for (const a of this.aktif) a.selesai?.(true); this.aktif = []; this.m.lensa = []; this.wil = null; this.m.dunia.u.uWilayah.value = 0; this.K.w.gravity = { x: 0, y: -15, z: 0 }; for (const s of this.m.dunia.u.uSedot.value) s.w = 0; for (const h of Object.values(this.P.tangan)) h.isi = 0; this.P.tikus.tahan = null; this.G.kunciHal = null; this.tangkapan = null; }
+  bersih() { this.S.diam(); for (const m of Object.values(this.muatan)) { for (const j of JURUS) m[j.id].visible = false; m.orb.forEach(o => { o.visible = false; }); } this.hentikanAktif(); this.m.lensa = []; this.wil = null; this.m.dunia.u.uWilayah.value = 0; this.K.w.gravity = { x: 0, y: -15, z: 0 }; for (const s of this.m.dunia.u.uSedot.value) s.w = 0; for (const h of Object.values(this.P.tangan)) h.isi = 0; this.P.tikus.tahan = null; this.G.kunciHal = null; this.tangkapan = null; }
 
   langkah(dt, dtN) {
     const { kanan, kiri } = this.P.tangan, boleh = this.boleh; this.P.sembunyiKiri = false; this.dingin = Math.max(0, this.dingin - dt); this.m.lensa = this.m.lensa.filter(l => !l.tangan); if (!boleh) { this.P.tikus.tahan = null; }
     // dua tangan: Pusaran di satu tangan + Fajar di tangan lain, didekatkan = Tombak Gerhana
     const a = kanan.segel, b = kiri.segel, dua = boleh && kanan.ada && kiri.ada && ((a === 'dua' && b === 'telunjuk') || (a === 'telunjuk' && b === 'dua')) && (!this.izin || this.izin.includes('gerhana')); const jarak = Math.hypot((kanan.px - kiri.px) * 1.4, kanan.py - kiri.py); if (dua && Math.min(kanan.isi, kiri.isi) > 0.3 && jarak < 0.42) { if (!this.gabung) { this.gabung = { t: 0 }; this.S.main('penuh'); } this.gabung.t += dt; } else if (!dua && !(kanan.lepas || kiri.lepas)) this.gabung = null;
     let kunci = null; for (const h of [kiri, kanan]) this._tangan(h, dt, dtN, boleh); const u = this.utama(); if (boleh && (u.ada || this.P.sumber === 'tikus')) kunci = this.sasaran(u).b; this.G.kunciHal = kunci;
-    for (const x of [...this.aktif]) { x.umur += dt; if (x.langkah(dt, x.umur) === false) { x.selesai?.(false); this.aktif.splice(this.aktif.indexOf(x), 1); } } this._wilayah(dt, dtN); this.S.setGemuruh(this.gemuruh || 0); this.gemuruh = Math.max(0, (this.gemuruh || 0) - dtN * 1.5);
+    this.jalankanAktif(dt); this._wilayah(dt, dtN); this.S.setGemuruh(this.gemuruh || 0); this.gemuruh = Math.max(0, (this.gemuruh || 0) - dtN * 1.5);
     this.tombolEl.forEach((e, i) => { const j = JURUS[i], ny = kanan.segel === j.segel || kiri.segel === j.segel; e.classList.toggle('nyala', !!ny && boleh); e.classList.toggle('pilih', !ny && this.P.sumber === 'tikus' && i === this.pilih); e.classList.toggle('tutup', !this.bolehJurus(j)); e.lastElementChild.style.transform = `scaleX(${j.id === 'wilayah' ? (this.dingin > 0 ? 1 - this.dingin / 14 : this.daya) : 0})`; });
   }
 
@@ -79,7 +74,6 @@ export class Kosmik {
     o.position.copy(h.ujung); const s = { pusaran: 0.055 + e * 0.115, fajar: 0.06 + e * 0.13, gerhana: 0.05 + e * 0.17, wilayah: 0.07 + e * 0.15 }[j.id]; o.scale.setScalar(s * tpv * (1 + Math.sin(this.m.nyata * 24) * 0.03 * i));
     if (j.id === 'gerhana') { const g = jepit((i - 0.55) / 0.2, 0, 1), r = (0.16 - 0.15 * jepit(i / 0.62, 0, 1)) * tpv, a = this.m.nyata * (5 + i * 16); o.u.uA.value = g; o.visible = g > 0; M.orb.forEach((b, k) => { const x = a + k * Math.PI; b.visible = g < 1; b.position.copy(h.ujung).add(V(Math.cos(x) * r, Math.sin(x) * r * 0.8, 0).applyQuaternion(cam.quaternion)); b.quaternion.copy(cam.quaternion); b.scale.setScalar(0.075 * tpv * (1 - g)); b.u.uA.value = (1 - g) * Math.min(1, i * 5); }); }
   }
-  tambahAktif(a) { a.umur = 0; this.aktif.push(a); return a; }
 
   // ------------------------------------------------------------------ pelepasan
   _lepas(j, h, isi, kali) {
@@ -132,7 +126,6 @@ export class Kosmik {
   }
 
   // Wilayah: langit berganti, waktu melambat, bintang berjatuhan ke arah bidikan
-  _wilayah_mulai() { /* dipanggil lewat _lepas -> _wilayah2 */ }
   _wilayah(a, b) { if (a && a.sisi) return this._wilayahBuka(a); return this._wilayahLangkah(a, b); }
   _wilayahBuka(h) { const m = this.m; this.wil = { t: 0, lama: 8.5, jeda: 0.7, h, sebab: { n: 0, id: 'wilayah' }, penutup: false }; this.daya = this.G.permainanMode === 'tantangan' && !this.G.babak?.latihan ? 0 : 1; this.S.main('wilayah'); this.S.tegangLama = this.S.tegang; this.S.tegang = 1; m.lambat(0.3, 1.3); m.benturan(1, '#ffe9b0'); m.garis = 1.4; m.getar(0.8); this.E.bengkok(m.pihak.clone().add(V(0, 0, -6)), 26, 1.6, 1.4); m.dunia.kejut(0, 0, 1.5, 55, 130); this.E.layarKilat(0.5, '#ffe9b0'); }
   _wilayahLangkah(dt) {
