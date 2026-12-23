@@ -1,6 +1,6 @@
 // Rancangan bangunan: tiap fungsi menyusun balok-balok (potongan) dalam koordinat lokal bangunan (y = 0 di tanah).
 const R90 = Math.PI / 2;
-export const POLA = { polos: 0, bata: 1, kayu: 2, genteng: 3, jendela: 4, batu: 5, emas: 6, kristal: 7, pintu: 8, jam: 9 };
+export const POLA = { polos: 0, bata: 1, kayu: 2, genteng: 3, jendela: 4, batu: 5, emas: 6, kristal: 7, pintu: 8, jam: 9, papan: 10, seng: 11, kaca: 12, jeruji: 13, daun: 14 };
 
 export const PALET = {
   senja: { dinding: ['#e6cfa4', '#d8b98a', '#c9d0bd', '#e0b79a'], atap: ['#b4532f', '#2f6d68', '#8a3f2c', '#3f5c62'], kayu: '#54392a', batu: ['#a5a294', '#8f9188', '#b3aa93'], emas: '#e0ac4a', kristal: '#7af0c4' },

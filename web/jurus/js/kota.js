@@ -32,18 +32,18 @@ export class Kota {
   _gambar() {
     const kris = new THREE.OctahedronGeometry(0.62, 0); const sil = new THREE.CylinderGeometry(0.5, 0.5, 1, 14, 1);
     const jenis = { kotak: [new RoundedBoxGeometry(1, 1, 1, 1, 0.035), 3200], silinder: [sil, 260], kristal: [kris, 24] };
-    this.inst = {}; this.uW = { value: 0 }; this.uWil = { value: 0 };
+    this.inst = {}; this.uW = { value: 0 }; this.uWil = { value: 0 }; const kosong = new THREE.DataTexture(new Uint8Array([120, 120, 120, 255]), 1, 1); kosong.needsUpdate = true; this.uPapan = { value: kosong };   // papan nama: lembar 8 x 12 petak, diisi oleh game
     for (const [k, [g, kap]] of Object.entries(jenis)) {
       const d = new THREE.InstancedBufferAttribute(new Float32Array(kap * 4), 4); d.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aData', d);
       const mat = new THREE.MeshStandardMaterial({ roughness: 0.88 });
       mat.onBeforeCompile = s => {
-        s.uniforms.uWaktuK = this.uW; s.uniforms.uWilK = this.uWil;
+        s.uniforms.uWaktuK = this.uW; s.uniforms.uWilK = this.uWil; s.uniforms.uPapan = this.uPapan;
         s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aData; varying vec4 vData; varying vec3 vL, vNL, vS;')
           .replace('#include <begin_vertex>', '#include <begin_vertex>\nvS = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); vL = position * vS; vNL = normal; vData = aData;');
-        s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vData; varying vec3 vL, vNL, vS; uniform float uWaktuK, uWilK; ${POLA_GLSL}`)
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vData; varying vec3 vL, vNL, vS; uniform float uWaktuK, uWilK; uniform sampler2D uPapan; ${POLA_GLSL}`)
           .replace('#include <color_fragment>', `#include <color_fragment>
             vec3 an = abs(vNL); vec2 uv, uk; if (an.y > an.x && an.y > an.z) { uv = vL.xz; uk = vS.xz; } else if (an.x > an.z) { uv = vL.zy; uk = vS.zy; } else { uv = vL.xy; uk = vS.xy; }
-            bool sampingK = an.y < .6; int pola = int(vData.x + .5); vec3 dasar = diffuseColor.rgb; float kasarK = .9, logamK = 0.; vec3 pancar = vec3(0.); float sd = vData.w * 17.;
+            vec2 gx = dFdx(uv), gy = dFdy(uv); bool sampingK = an.y < .6; int pola = int(vData.x + .5); vec3 dasar = diffuseColor.rgb; float kasarK = .9, logamK = 0.; vec3 pancar = vec3(0.); float sd = vData.w * 17.;
             float noda = ns3(uv * 1.3 + sd) * .5 + ns3(uv * 5. + sd) * .25;
             dasar *= .86 + .26 * noda;
             if (pola == 1) { vec2 p = uv * vec2(1.9, 3.8) + sd; p.x += mod(floor(p.y), 2.) * .5; vec2 f = fract(p); float nat = min(min(f.x, 1. - f.x) * 2., min(f.y, 1. - f.y)); dasar *= mix(.66, .93 + .16 * hs3(floor(p)), smoothstep(.03, .10, nat)); }
@@ -52,6 +52,11 @@ export class Kota {
             else if (pola == 5) { vec2 p = uv * vec2(1.05, 1.5) + sd; p.x += .37 * mod(floor(p.y), 3.); p += (vec2(ns3(uv * 2.), ns3(uv * 2. + 9.)) - .5) * .16; vec2 f = fract(p); float nat = min(min(f.x, 1. - f.x), min(f.y, 1. - f.y)); dasar *= mix(.56, .84 + .32 * hs3(floor(p) + sd), smoothstep(.02, .085, nat)); }
             else if (pola == 6) { kasarK = .30; logamK = .85; dasar *= 1.05; }
             else if (pola == 7) { kasarK = .15; pancar = dasar * (1.1 + .5 * sin(uWaktuK * 2.2)) * (.55 + .8 * ns3(uv * 2.4 + uWaktuK * .3)); }
+            else if (pola == 10) { if (an.z > .6 && vNL.z > 0.) { float sel = floor(vData.w + .5); vec2 s = 1.075 / uk / vec2(8., 12.); dasar = textureGrad(uPapan, (vec2(mod(sel, 8.), floor(sel / 8.)) + .5) / vec2(8., 12.) + uv * s, gx * s, gy * s).rgb; kasarK = .55; pancar = dasar * .20; } }
+            else if (pola == 11) { float halusK = 1. - smoothstep(.18, .55, max(abs(gx.x), abs(gy.x)) * 4.2); dasar *= 1. - .30 * halusK * (.5 - .5 * cos(uv.x * 26.4)); kasarK = .50; logamK = .10; }
+            else if (pola == 12 && sampingK) { vec2 nk = max(vec2(1.), floor(uk / vec2(1.05, 1.35) + .5)), f = fract((uv / uk + .5) * nk), s = uk / nk; float d = min(min(f.x, 1. - f.x) * s.x, min(f.y, 1. - f.y) * s.y), kc = smoothstep(.05, .08, d); vec3 kaca = mix(vec3(.045, .07, .085), vec3(.20, .30, .34), smoothstep(-.6, .6, uv.y / uk.y + .5 * sin(uv.x * .9 + sd))); dasar = mix(dasar, kaca, kc); kasarK = mix(kasarK, .16, kc); pancar = vec3(1., .52, .17) * vData.y * kc * (.26 + .40 * smoothstep(.5, -.5, uv.y / uk.y)); }
+            else if (pola == 13 && sampingK) { if (uk.x > .45 && abs(uv.y) < uk.y * .5 - .13 && abs(uv.x) < uk.x * .5 - .08 && abs(fract(uv.x * 3.4) - .5) > .20) discard; kasarK = .5; }
+            else if (pola == 14) { float hel = ns3(uv * 4.5 + sd) * .55 + ns3(uv * 12. + sd) * .45; vec2 tp = abs(uv / uk); if (hel < .38 + .42 * smoothstep(.22, .52, max(tp.x, tp.y))) discard; dasar *= .45 + 1.05 * hel; }
             else if (sampingK && (pola == 4 || pola == 8 || pola == 9)) {
               vec2 c = uv / uk; 
               if (pola == 4) { vec2 b = vec2(.27, .33) * uk; float d = kotak2(uv, b); vec3 kc = mix(vec3(.07, .10, .11), vec3(.16, .25, .27), smoothstep(-.5, .5, c.y + c.x * .5)); float palang = min(abs(uv.x), abs(uv.y + uk.y * .06)); float dl = step(d, 0.);
@@ -59,7 +64,7 @@ export class Kota {
               else if (pola == 8) { vec2 q = uv; q.y += uk.y * .05; float d = kotak2(q, vec2(.36, .46) * uk); float p = fract(uv.x * 4.); dasar = mix(dasar, vec3(.30, .17, .09) * (.75 + .4 * smoothstep(.0, .14, min(p, 1. - p))), smoothstep(.02, -.02, d)); dasar = mix(dasar, vec3(.16, .11, .08), smoothstep(.10, .06, abs(d))); }
               else { float r = length(uv); float R = min(uk.x, uk.y) * .44; dasar = mix(dasar, vec3(.95, .91, .80), smoothstep(R, R - .04, r)); dasar = mix(dasar, vec3(.72, .50, .16), smoothstep(.07, .03, abs(r - R))); float a = atan(uv.x, uv.y); float tk = step(.90, cos(a * 12.)) * step(R * .74, r) * step(r, R * .9);
                 float j1 = step(abs(uv.x * cos(.9) - uv.y * sin(.9)), .045) * step(0., uv.x * sin(.9) + uv.y * cos(.9)) * step(r, R * .5), a2 = uWaktuK * .1, j2 = step(abs(uv.x * cos(a2) - uv.y * sin(a2)), .03) * step(0., uv.x * sin(a2) + uv.y * cos(a2)) * step(r, R * .74); dasar = mix(dasar, vec3(.10, .09, .08), clamp(tk + j1 + j2, 0., 1.)); pancar = vec3(1., .85, .55) * smoothstep(R, R - .04, r) * .22 * vData.y * (1. - clamp(tk + j1 + j2, 0., 1.)); } }
-            float tepiK = min(min(uk.x * .5 - abs(uv.x), uk.y * .5 - abs(uv.y)), .3); dasar *= mix(.80, 1., smoothstep(0., .07, tepiK));
+            float tepiK = min(min(uk.x * .5 - abs(uv.x), uk.y * .5 - abs(uv.y)), .3); if (pola != 10 && pola != 14) dasar *= mix(.80, 1., smoothstep(0., .07, tepiK));
             dasar = mix(dasar, vec3(.045, .038, .034), vData.z * (.55 + .45 * noda)); pancar *= 1. - vData.z; pancar += vec3(1., .30, .05) * smoothstep(.55, 1., vData.z) * smoothstep(.62, .80, ns3(uv * 3.2 + sd)) * .9;
             diffuseColor.rgb = dasar * (1. - uWilK * .45);`)
           .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = kasarK;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = logamK;')
@@ -75,13 +80,13 @@ export class Kota {
   // ------------------------------------------------------------------ membangun
   tambah({ jenis, x, z, rot = 0, lindungi = false, y = null, tumbuh = true, skala = 1 }) {
     const S = susun(jenis, this.tema, this.acak), R = this.R;
-    const b = { jenis, nama: NAMA_BANGUNAN[jenis], x, z, rot, lindungi, skala, isi: [], berdiri: 0, awal: 0, runtuh: false, cek: false, lahir: this.waktu, tumbuh, pusatPutar: S.pusatPutar || null, sudut: 0, id: (this.idB = (this.idB || 0) + 1) };
+    const b = { jenis, nama: NAMA_BANGUNAN[jenis], x, z, rot, lindungi, skala, isi: [], berdiri: 0, awal: 0, runtuh: false, cek: false, lahir: this.waktu, tumbuh, pusatPutar: S.pusatPutar || null, rapuh: !!S.rapuh, sudut: 0, id: (this.idB = (this.idB || 0) + 1) };
     b.pos = V(x, (y ?? tinggi(x, z)) + (S.melayang ? S.melayang : 0), z); b.q = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), rot);
     b.body = this.w.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(b.pos.x, b.pos.y, b.pos.z).setRotation(b.q));
     const warna = new THREE.Color(); let atas = 0, luar = 0;
     for (const p of S.isi) {
       const I = this.inst[p.geo], slot = I.bebas.pop(); if (slot === undefined) continue;
-      const c = { b, geo: p.geo, slot, l: V(p.x, p.y, p.z).multiplyScalar(skala), lq: new THREE.Quaternion().setFromEuler(_e.set(p.rx, p.ry, p.rz, 'YXZ')), u: V(p.w, p.h, p.d).multiplyScalar(skala), pola: p.pola, akar: !!p.akar, putar: !!p.putar, diam: true, tetangga: [], hangus: 0, seed: this.acak(), nyala: p.pola === 4 || p.pola === 9 ? (this.acak() > 0.3 ? 1 : 0) : 0 };
+      const c = { b, geo: p.geo, slot, l: V(p.x, p.y, p.z).multiplyScalar(skala), lq: new THREE.Quaternion().setFromEuler(_e.set(p.rx, p.ry, p.rz, 'YXZ')), u: V(p.w, p.h, p.d).multiplyScalar(skala), pola: p.pola, akar: !!p.akar, putar: !!p.putar, diam: true, tetangga: [], hangus: 0, seed: p.tanda ?? this.acak(), nyala: p.pola === 4 || p.pola === 9 || p.pola === 12 ? (this.acak() > 0.3 ? 1 : 0) : 0 };
       // AABB lokal (untuk mencari tetangga & penopang)
       const M = _m.makeRotationFromQuaternion(c.lq).elements, h = c.u; c.a = V((Math.abs(M[0]) * h.x + Math.abs(M[4]) * h.y + Math.abs(M[8]) * h.z) / 2, (Math.abs(M[1]) * h.x + Math.abs(M[5]) * h.y + Math.abs(M[9]) * h.z) / 2, (Math.abs(M[2]) * h.x + Math.abs(M[6]) * h.y + Math.abs(M[10]) * h.z) / 2);
       c.vol = h.x * h.y * h.z; if (!S.melayang && c.l.y - c.a.y < 0.45) c.akar = true;
@@ -223,7 +228,7 @@ export class Kota {
     const lepas = berdiri.filter(c => !kena.has(c)); const total = kena.size < b.awal * 0.40; if (total && !b.runtuh) { for (const c of kena) if (this.acak() < 0.8 || !c.akar) lepas.push(c); }
     if (lepas.length) {
       const S = new Set(lepas), g = b.geser, miring = b.miring; b.geser = null; b.miring = null;
-      while (S.size) { const [c0] = S; const kel = [c0]; S.delete(c0); for (let i = 0; i < kel.length && kel.length < 90; i++) for (const t of kel[i].tetangga) if (S.has(t)) { S.delete(t); kel.push(t); }
+      while (S.size) { const [c0] = S, kecil = total && b.rapuh ? 1 + Math.floor(this.acak() * 6) : 0; const kel = [c0]; S.delete(c0); for (let i = 0; i < kel.length && kel.length < (kecil || 90); i++) for (const t of kel[i].tetangga) if (S.has(t) && (!kecil || kel.length < kecil)) { S.delete(t); kel.push(t); }
         this._lepas(kel, (rb, p, o) => { o.tahan = 0.05; if (g) { const a = V().copy(g.arah).addScaledVector(g.n, -g.arah.dot(g.n)).normalize().multiplyScalar(4.5); rb.setLinvel({ x: a.x, y: a.y, z: a.z }, true); rb.setAngvel({ x: a.z * 0.07, y: 0, z: -a.x * 0.07 }, true); } else if (miring && miring.lengthSq() > 0.1) { const m = miring.clone().applyQuaternion(b.q).normalize(); rb.setAngvel({ x: m.z * 0.55, y: 0, z: -m.x * 0.55 }, true); } else rb.setAngvel({ x: (this.acak() - 0.5) * 0.5, y: 0, z: (this.acak() - 0.5) * 0.5 }, true); }); }
       b.cek = false; if (b.berdiri < b.awal * 0.40) this._tandaiRuntuh(b);
     } else if (total) this._tandaiRuntuh(b);
