@@ -132,7 +132,8 @@ body[data-keadaan=menu] #pratinjau{opacity:1;visibility:visible}
 .bidik.ada{opacity:1}
 .bidik svg{position:absolute;width:76px;height:76px;left:-38px;top:-38px;overflow:visible;fill:none;filter:drop-shadow(0 0 5px rgba(0,0,0,.65))}
 .bidik .alas{stroke:var(--gading);stroke-width:1.6;opacity:.75;stroke-dasharray:3 5}
-.bidik .isi{stroke:currentColor;stroke-width:5;stroke-dasharray:100;stroke-dashoffset:100;transform:rotate(-90deg);transform-origin:32px 32px;stroke-linecap:butt}
+.bidik .isi{stroke:currentColor;stroke-width:5;stroke-dasharray:100;stroke-dashoffset:100;transform:rotate(-90deg);transform-origin:32px 32px;stroke-linecap:butt;transition:opacity .18s}
+.bidik.kurang .isi{opacity:.45}
 .bidik .titik{fill:var(--gading)}
 .bidik.penuh svg{animation:siap .5s infinite alternate}
 @keyframes siap{to{transform:scale(1.17)}}
@@ -167,12 +168,12 @@ body:not(.siap) #muat{display:flex}
 
 @media(max-width:640px){
   #hud{grid-template-columns:1fr auto;padding:12px 14px}#hud .kiri{grid-row:2;grid-column:1/-1}#hud .tengah{grid-column:1}#hud .kanan{grid-column:2}#waktu:empty{display:none}
-  #alat{top:62px;right:8px}#bilah button{width:auto;flex:1 1 0}#bilah button span{font-size:12px;hyphens:auto}#bilah button kbd{display:none}
+  #alat{top:62px;right:8px}#tujuan,#subtujuan{margin-right:50px!important}#bilah button{width:auto;flex:1 1 0}#bilah button span{font-size:12px;hyphens:auto}#bilah button kbd{display:none}
   #pratinjau{bottom:112px}#menu{justify-content:flex-end;padding:18px;gap:14px;background:linear-gradient(0deg,var(--bayang),transparent 90%)}#menu .judul h1{font-size:clamp(46px,15vw,70px)}
   .mulai,.mulai button{width:100%}#petunjuk{bottom:122px;width:92vw}
 }
 @media(max-height:520px){#menu{gap:10px;padding:14px 24px}#menu .judul h1{font-size:44px}#menu .judul p{margin-top:4px}#alat{top:64px;grid-template-columns:1fr 1fr}#bilah button svg{height:32px}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}#spanduk.main{animation:diam 1.9s both!important;animation-duration:1.9s!important}@keyframes diam{0%,80%{opacity:1}100%{opacity:0}}}
 claude-share:not(:defined){display:none}   /* tombol bagikan: hanya ada kalau halaman dibuka sebagai artifact */
 claude-share{--claude-color:var(--gading);--claude-background:var(--kaca);--claude-radius:var(--sudut);--claude-height:44px;--claude-font-family:var(--badan)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}#spanduk.main{animation:diam 1.9s both!important;animation-duration:1.9s!important}@keyframes diam{0%,80%{opacity:1}100%{opacity:0}}}
 @media(max-width:760px) and (min-height:521px){#spanduk{top:150px;left:12px;right:66px}#spanduk strong{font-size:min(clamp(26px,11vw,52px),calc((100vw - 96px)/var(--n,8)))}#spanduk span{text-wrap:balance}}   /* di bawah teks tujuan, di kiri tombol */

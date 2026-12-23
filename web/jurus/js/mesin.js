@@ -8,6 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Dunia, tinggi } from './dunia.js';
 import { Kota } from './kota.js';
+import { pegas } from './pose.js';
 import { Efek } from './efek.js';
 
 export const MUTU = {
@@ -63,11 +64,11 @@ export class Mesin {
   titikTanah(asal, arah, maks = 160) { let t = 2; const p = new THREE.Vector3(); for (let i = 0; i < 220; i++) { p.copy(asal).addScaledVector(arah, t); if (p.y < tinggi(p.x, p.z)) break; t += 0.5 + t * 0.012; if (t > maks) break; } return p; }
 
   _kamera(dt) {
-    const s = this.sudut, m = this.sudutMau, k = 1 - Math.exp(-dt * 5), ky = 1 - Math.exp(-dt * 11); m.yaw = Math.max(-1.9, Math.min(1.9, m.yaw)); m.pitch = Math.max(-0.30, Math.min(0.22, m.pitch)); s.yaw += (m.yaw - s.yaw) * ky; s.pitch += (m.pitch - s.pitch) * k; this._campur += ((this.pandang === 2 ? 1 : 0) - this._campur) * (1 - Math.exp(-dt * 5)); const c = this._campur;
-    const g = this.kurangiGerak ? this.guncang * 0.25 : this.guncang, t = this.nyata; this.guncang = Math.max(0, this.guncang - dt * (0.9 + this.guncang * 1.5)); const G = g * g;
-    const ox = (Math.sin(t * 61) + Math.sin(t * 37 + 2)) * 0.5 * G, oy = (Math.sin(t * 53 + 1) + Math.sin(t * 41 + 4)) * 0.5 * G, nafas = Math.sin(t * 1.3) * 0.008;
+    const s = this.sudut, m = this.sudutMau, v = this.vSudut ||= {}; m.yaw = Math.max(-1.9, Math.min(1.9, m.yaw)); m.pitch = Math.max(-0.30, Math.min(0.22, m.pitch)); s.yaw = pegas(v, 'yaw', s.yaw, m.yaw, 18, dt); s.pitch = pegas(v, 'pitch', s.pitch, m.pitch, 11, dt); this._campur = pegas(v, 'campur', this._campur, this.pandang === 2 ? 1 : 0, 8, dt); const c = this._campur;
+    const g = this.kurangiGerak ? this.guncang * 0.25 : this.guncang, t = this.nyata; this.guncang = Math.max(0, this.guncang - dt * (0.9 + this.guncang * 1.5)); const G = this._goncang = (this._goncang || 0) + (g * g - (this._goncang || 0)) * (1 - Math.exp(-dt * 26));
+    const ox = (Math.sin(t * 43) + Math.sin(t * 27 + 2)) * 0.5 * G, oy = (Math.sin(t * 38 + 1) + Math.sin(t * 29 + 4)) * 0.5 * G, nafas = Math.sin(t * 1.3) * 0.008;
     const cam = this.kamera; cam.rotation.set(s.pitch + oy * 0.035 - c * 0.045, s.yaw + ox * 0.035, ox * 0.03, 'YXZ'); const blk = _b.set(c * 0.72 + ox * 0.10, nafas + c * 0.42 + oy * 0.12, c * 2.55).applyAxisAngle(_y, s.yaw); cam.position.copy(this.pihak).add(blk);
-    this.fovDorong *= Math.exp(-dt * 4.5); cam.fov = this.fovDasar + this.fovDorong - c * 2; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    this.fovDorong *= Math.exp(-dt * 4.5); this._fovH = (this._fovH || 0) + (this.fovDorong - (this._fovH || 0)) * (1 - Math.exp(-dt * 16)); cam.fov = this.fovDasar + this._fovH - c * 2; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
   _pasca(dt) {
     const u = this.akhir.uniforms, E = this.efek; u.uT.value = this.nyata; let i = 0; for (const d of E.distorsi) { if (i >= 4) break; const p = this.layar(d.p); if (!p.depan) continue; const L = Math.max(1, d.p.distanceTo(this.kamera.position)), k = d.umur / d.lama; u.uRiak.value[i++].set(p.x, p.y, d.r / L * 0.85 * (1 - Math.pow(1 - k, 2.5)), d.kuat * (1 - k) * (1 - k)); } for (; i < 4; i++) u.uRiak.value[i].w = 0;

@@ -62,7 +62,7 @@ export class Ninja extends Kendali {
     const { kanan, kiri } = this.P.tangan, boleh = this.boleh; this.dingin = Math.max(0, this.dingin - dt); if (!boleh && (this.urut.length || this.siap)) this.kosong();
     if (boleh && this.P.sumber !== 'tikus') for (const h of [kiri, kanan]) {
       if (h.segel && h.segel !== this.lalu[h.sisi]) this.tambahSegel(h.segel, h); this.lalu[h.sisi] = h.segel;
-      this.buka[h.sisi] = h.ada && h.mentah === 'telapak' ? this.buka[h.sisi] + dtN : 0; if (this.siap && (h.lepas || (this.buka[h.sisi] > 0.13 && this.siap.t > 0.10))) { this.buka[h.sisi] = 0; this._lepas(h); }
+      this.buka[h.sisi] = h.ada && h.mentah === 'telapak' && h.tenang > 0.12 ? this.buka[h.sisi] + dtN : 0; if (this.siap && (h.lepas || (this.buka[h.sisi] > 0.13 && this.siap.t > 0.10))) { this.buka[h.sisi] = 0; this._lepas(h); }
     } else if (boleh && kanan.lepas && this.siap) this._lepas(kanan);
     this.tSegel += dtN; if (this.siap) { const s = this.siap; s.t += dtN; s.isi = Math.min(1, s.isi + dtN / 1.8); s.h.isi = s.isi; if (s.t > 9) { this.G.petunjuk('Tenaganya padam. Ulangi segelnya.', 2); this.batal(); } } else if (this.urut.length && this.tSegel > 6) this.kosong(); if (!this.siap && !this.urut.length) for (const h of [kanan, kiri]) h.isi = Math.max(0, h.isi - dtN * 4);
     this._bola(this.siap, dtN); const u = this.utama(); this.G.kunciHal = boleh && (u.ada || this.P.sumber === 'tikus') ? this.sasaran(u).b : null; this.jalankanAktif(dt); this._kembar(dt); this._bara(dt); this.S.setGemuruh(this.gemuruh || 0); this.gemuruh = Math.max(0, (this.gemuruh || 0) - dtN * 1.5);

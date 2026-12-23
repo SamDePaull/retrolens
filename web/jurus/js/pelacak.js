@@ -88,7 +88,7 @@ export class Pelacak {
 
   // Dipakai kamera dan pengujian: cocokkan id, haluskan, jaga sisi kiri/kanan tetap stabil
   terima(mentah, t, aspek = 4 / 3) {
-    const dt = Math.min(0.1, Math.max(1 / 120, t - (this.tLalu || t - 1 / 30)));
+    const dt = Math.min(0.3, Math.max(1 / 120, t - (this.tLalu || t - 1 / 30)));
     this.tLalu = t;
     const lalu = this.tangan, pakai = new Set(), hasil = [], no = this.no = (this.no || 0) + 1;
     for (const h of mentah) {

@@ -22,7 +22,6 @@ export const POSE = {
   bulan: { j: J_CUBIT, f: [[-3, 46, 62, 34, 0], LURUS(0), LURUS(8), LURUS(17)] },
   tanduk: { j: J_TUTUP, f: [LURUS(-6), TEKUK, TEKUK, LURUS(12)] },
   tiga: { j: J_TUTUP, f: [LURUS(-10), LURUS(0), LURUS(9), TEKUK] },
-  cakar: { j: [[-0.022, 0.020, -0.008], [-0.050, 0.043, -0.016], [-0.074, 0.065, -0.030], [-0.084, 0.088, -0.048]], f: [[-13, 12, 58, 40, 0], [-3, 9, 56, 40, 0], [8, 12, 58, 40, 0], [19, 16, 58, 38, 0]] },
 };
 POSE.mekar = POSE.telapak;                                        // dua telapak terbuka bersamaan
 
@@ -59,6 +58,9 @@ export function putar(P, yaw = 0, pitch = 0, roll = 0) {   // urutan: roll (z), 
   });
 }
 
+// pegas teredam kritis: mengejar sasaran dengan awalan dan akhiran halus, tanpa memantul. Kecepatannya disimpan di v[kunci]
+export const pegas = (v, kunci, x, ke, w, dt) => { const e = Math.exp(-w * dt), d = x - ke, c = ((v[kunci] || 0) + w * d) * dt; v[kunci] = ((v[kunci] || 0) - w * c) * e; return ke + (d + c) * e; };
+
 const kurang = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const titik = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const pjg = a => Math.hypot(a[0], a[1], a[2]);
@@ -66,27 +68,29 @@ const jrk = (a, b) => pjg(kurang(a, b));
 
 // Kenali segel dari 21 titik 3D (ditambah titik layar bila ada). `lalu` = hasil sebelumnya (histeresis supaya tidak berkedip).
 // Ambang jari lurus diukur dari foto tangan asli: jari terbuka 0,89-0,99; jari terlipat 0,22-0,64.
-// `cakar`: hanya dikenali bila game memintanya, supaya game lain tetap membaca bentuk setengah menekuk seperti semula.
-export function kenali(P, lalu = null, lm = null, aspek = 4 / 3, cakar = false) {
+// `mudah`: cubitan yang belum rapat juga diterima; hanya bila game memintanya.
+export function kenali(P, lalu = null, lm = null, aspek = 4 / 3, mudah = false) {
   const s = Math.max(1e-4, jrk(P[0], P[9]));
   const arahTelapak = kurang(P[9], P[0]).map(v => v / s);
-  const lurus = [], buka = [], arah = [], dariCakar = cakar && lalu && lalu.segel === 'cakar';
+  const lurus = [], buka = [];
   for (let i = 0; i < 4; i++) {
     const a = 5 + i * 4;
     const total = jrk(P[a], P[a + 1]) + jrk(P[a + 1], P[a + 2]) + jrk(P[a + 2], P[a + 3]) + 1e-6;
     const d = kurang(P[a + 3], P[a]);
     const rasio = pjg(d) / total;
     const searah = titik(d, arahTelapak) / (pjg(d) + 1e-6);
-    lurus.push(rasio); arah.push(searah);
+    lurus.push(rasio);
     const sudah = lalu && lalu.buka[i];
     buka.push(rasio > (sudah ? 0.75 : 0.82) && searah > (sudah ? 0.1 : 0.25));
   }
   // cubit: jempol bertemu telunjuk / jari tengah yang belum menggulung ke telapak
   const jumpa = i => jrk(P[4], P[i]) / s;
   const jangkau = i => jrk(P[i], P[0]) / s;
-  const batas = cakar ? (lalu && lalu.cubit ? 0.63 : 0.56) : lalu && lalu.cubit ? 0.56 : 0.42;   // cubitan longgar 0,55 ke bawah, cakar 0,62 ke atas
+  const batas = lalu && lalu.cubit ? (mudah ? 0.60 : 0.56) : mudah ? 0.52 : 0.42;
   const longgar = (lurus[1] + lurus[2] + lurus[3]) / 3;             // kepalan: tiga jari lain menggulung rapat; jentik: melengkung longgar
-  const cubit = longgar > (lalu && lalu.cubit ? 0.68 : 0.72) && ((jumpa(8) < batas && jangkau(8) > 1.02) || (jumpa(12) < batas && jangkau(12) > 1.02 && !buka[0]));
+  // kepalan yang belum rapat juga mempertemukan jempol dan telunjuk, tetapi semua jarinya sama pendek dan menekuk; pada cubitan jari di sebelahnya menjulur lebih jauh, atau jari lainnya masih lurus
+  const beda8 = lalu && lalu.cubit ? 0.09 : 0.15, sisa = (a, b) => !mudah || longgar > beda8 * 0.5 + 0.80 || jangkau(b) - jangkau(a) > beda8;
+  const cubit = longgar > (lalu && lalu.cubit ? 0.68 : 0.72) && ((jumpa(8) < batas && jangkau(8) > 1.02 && sisa(8, 12)) || (jumpa(12) < batas && jangkau(12) > 1.02 && !buka[0] && sisa(12, 16)));
   // silang: urutan ujung telunjuk & tengah bertukar terhadap pangkalnya
   let u = kurang(P[17], P[5]); const ul = pjg(u) || 1; u = u.map(v => v / ul);
   let beda = titik(kurang(P[12], P[8]), u) / s;
@@ -99,9 +103,8 @@ export function kenali(P, lalu = null, lm = null, aspek = 4 / 3, cakar = false) 
   const silang = beda < (lalu && lalu.segel === 'silang' ? 0.235 : 0.19);   // V sungguhan 0,27 ke atas; silang atau rapat di bawah 0,2
   const [t, g, m, k] = buka;
   let segel = 'lain';
-  if (cakar && !cubit && bentukCakar(lurus, arah, jumpa(8), dariCakar)) segel = 'cakar';
-  else if (cubit && g && m) segel = 'bulan';
-  else if (cubit && (cakar || !(t && g))) segel = 'jentik';
+  if (cubit && g && m) segel = 'bulan';
+  else if (cubit && (mudah || !(t && g))) segel = 'jentik';
   else if (!t && g && m && k) segel = 'bulan';                      // telunjuk menekuk sendiri: jempol tertutup dari kamera
   else if (t && g && m && k) segel = 'telapak';
   else if (t && g && m && !k) segel = 'tiga';
@@ -110,13 +113,6 @@ export function kenali(P, lalu = null, lm = null, aspek = 4 / 3, cakar = false) 
   else if (t && !g && !m && !k) segel = 'telunjuk';
   else if (!t && !g && !m && !k) segel = 'kepal';
   return { segel, buka, cubit, beda, lurus, s };
-}
-
-// Cakar = keempat jari sama-sama setengah menekuk, seperti menggenggam bola: di antara telapak (0,89 ke atas) dan kepalan (di bawah 0,64).
-function bentukCakar(lurus, arah, jempol, sudah) {
-  const rata = (lurus[0] + lurus[1] + lurus[2] + lurus[3]) / 4, kecil = Math.min(...lurus), besar = Math.max(...lurus);
-  if (sudah) return rata > 0.58 && rata < 0.905 && kecil > 0.44 && besar < 0.97 && arah.filter(a => a > 0).length > 2 && jempol > 0.50;
-  return rata > 0.655 && rata < 0.87 && kecil > 0.55 && besar < 0.92 && besar - kecil < 0.25 && arah.filter(a => a > 0.15).length > 2 && jempol > 0.58;
 }
 
 // Gambar kecil tangan (SVG) untuk panduan, dibuat dari pose yang sama dengan yang dikenali
