@@ -323,13 +323,14 @@ Berdiri di padang rumput senja, bentuk segel dengan jari di depan kamera, isi te
 
 | Segel | Jurus | Seruan |
 |---|---|---|
-| Telapak terbuka | **Tabir Sunyi**: puing melayang ke depanmu, dorong untuk melempar semuanya | 静寂の幕, Seijaku no Maku |
-| Telunjuk + jari tengah renggang (V) | **Pusaran Jurang**: lubang tarikan yang mencabuti bangunan, lalu meledak | 術式順転「蒼」, Jutsushiki Junten: Ao |
-| Telunjuk saja | **Ledak Fajar**: cahaya padat yang meledak di sasaran, paling cepat | 術式反転「赫」, Jutsushiki Hanten: Aka |
-| Ujung jempol bertemu telunjuk | **Tombak Gerhana**: jentikkan, apa pun di garis lurus lenyap | 虚式「茈」, Kyoshiki: Murasaki |
-| Telunjuk + jari tengah disilangkan | **Wilayah Hujan Bintang**: langit berganti, bintang jatuh mengikuti bidikan | 領域展開「無量空処」, Ryōiki Tenkai: Muryōkūsho |
+| Satu telapak terbuka | **Infinity (Mugen)**: puing berhenti dan melayang di depanmu, dorong untuk melempar semuanya | 無下限呪術「無限」, Mukagen Jujutsu: Mugen |
+| Cakar: kelima jari setengah menekuk | **Blue (Ao)**: pusaran biru yang menarik semuanya ke satu titik, lalu meledak | 術式順転「蒼」, Jutsushiki Junten: Ao |
+| Telunjuk saja | **Red (Aka)**: cahaya merah yang menolak dan meledak di sasaran, paling cepat | 術式反転「赫」, Jutsushiki Hanten: Aka |
+| Ujung jempol bertemu telunjuk | **Hollow Purple (Murasaki)**: jentikkan, apa pun di garis lurus lenyap | 虚式「茈」, Kyoshiki: Murasaki |
+| Telunjuk + jari tengah disilangkan | **Unlimited Void (Muryōkūsho)**: langit menjadi ruang tanpa batas, bintang jatuh mengikuti bidikan | 領域展開「無量空処」, Ryōiki Tenkai: Muryōkūsho |
+| Kedua telapak terbuka, sama tinggi | **Falling Blossom Emotion**: kubah emas menangkis puing, lalu kelopaknya mencari bangunan terdekat | 秘伝「落花の情」, Hiden: Rakka no Jō |
 
-Tahan segel sampai lingkaran bidik penuh, lalu **dorong tangan ke arah kamera** atau **buka telapak dengan cepat**. Pusaran di satu tangan dan Ledak Fajar di tangan lain, dekatkan = Tombak Gerhana yang lebih besar. Tanpa kamera: arahkan dengan tetikus, tahan `1` sampai `5`, lepas untuk menembak. `V` sudut pandang, `M` suara, `F` layar penuh, `R` ulang, `Esc` jeda. Kalau laptop terasa berat, pilih grafis Sedang atau Hemat di Pengaturan. Mesin bersama untuk game jurus ada di `web/jurus/`. Seruan selain Tabir Sunyi berasal dari *Jujutsu Kaisen* karya Gege Akutami; ini game buatan penggemar, tidak resmi dan tidak terkait dengan pemegang haknya.
+Tahan segel sampai lingkaran bidik penuh, lalu **dorong tangan ke arah kamera** atau **buka telapak dengan cepat**. Blue di satu tangan dan Red di tangan lain, dekatkan = Hollow Purple yang lebih besar. Tanpa kamera: arahkan dengan tetikus, tahan `1` sampai `6`, lepas untuk menembak. `V` sudut pandang, `M` suara, `F` layar penuh, `R` ulang, `Esc` jeda. Kalau laptop terasa berat, pilih grafis Sedang atau Hemat di Pengaturan. Mesin bersama untuk game jurus ada di `web/jurus/`. Nama jurus, seruan, dan segelnya mengikuti Gojo Satoru dari *Jujutsu Kaisen* karya Gege Akutami; ini game buatan penggemar, tidak resmi dan tidak terkait dengan pemegang haknya.
 
 ### ENAM SEGEL (game pendekar ninja 3D, versi web)
 Padang rumput pagi, tangan berbalut kain, dan enam segel. Rangkai dua atau tiga segel di depan kamera, lalu buka telapak ke arah sasaran. Urutan yang berbeda memanggil jurus yang berbeda. Mode TANTANGAN (latihan + 8 babak) dan BEBAS, sudut pandang dari mata atau dari belakang bahu.

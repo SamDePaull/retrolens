@@ -34,6 +34,7 @@ const GLSL_DERAU = /* glsl */`
   float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hs(i), hs(i + vec2(1, 0)), f.x), mix(hs(i + vec2(0, 1)), hs(i + vec2(1, 1)), f.x), f.y); }
   float fbm(vec2 p) { float a = .5, s = 0.; for (int i = 0; i < 5; i++) { s += a * ns(p); p = p * 2.03 + 17.; a *= .5; } return s; }`;
 
+const _w1 = new THREE.Color(), _w2 = new THREE.Color();
 const LUAS = { x0: -120, z0: -190, w: 240, h: 220 };      // daerah peta bekas hangus
 
 export class Dunia {
@@ -47,9 +48,9 @@ export class Dunia {
       uAkar: { value: W(T.rumputAkar) }, uUjung: { value: W(T.rumputUjung) }, uKilau: { value: W(T.rumputKilau) }, uTanah: { value: W(T.tanah) },
       uGelombang: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 0)) },   // x, z, jari-jari, kuat (gelombang kejut)
       uSedot: { value: Array.from({ length: 3 }, () => new THREE.Vector4(0, 0, 1, 0)) },       // x, z, jari-jari, kuat (tarikan)
-      uBekas: { value: null }, uWilayah: { value: 0 }, uAngin: { value: 1 }, uTerang: { value: new THREE.Vector4(0, 0, 0, 0) }, uWarnaTerang: { value: new THREE.Color('#fff') },
+      uBekas: { value: null }, uWilayah: { value: 0 }, uGelap: { value: 0 }, uWarnaGelap: { value: new THREE.Color('#fff') }, uAngin: { value: 1 }, uTerang: { value: new THREE.Vector4(0, 0, 0, 0) }, uWarnaTerang: { value: new THREE.Color('#fff') },
     };
-    this.gelombang = [];
+    this.gelombang = []; this.gelapMau = 0; this.warnaGelapMau = new THREE.Color('#fff'); this._kabut0 = W(T.kabut);
     this._bekas();
     this._cahaya();
     this._langit();
@@ -97,12 +98,17 @@ export class Dunia {
       uniforms: this.u, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
       vertexShader: 'varying vec3 vA; void main(){ vA = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }',
       fragmentShader: /* glsl */`
-        varying vec3 vA; uniform vec3 uAtas, uTengah, uBawah, uSurya, uWarnaSurya, uAwan, uAwanGelap; uniform float uWaktu, uBintang, uBulan, uWilayah;
+        varying vec3 vA; uniform vec3 uAtas, uTengah, uBawah, uSurya, uWarnaSurya, uAwan, uAwanGelap; uniform vec3 uWarnaGelap; uniform float uWaktu, uBintang, uBulan, uWilayah, uGelap;
         ${GLSL_DERAU}
         float bintang(vec3 d, float skala, float ambang) {
           vec2 p = vec2(atan(d.z, d.x) * 1.5915, asin(clamp(d.y, -1., 1.)) * 1.5915) * skala; vec2 i = floor(p), f = fract(p) - .5; float h = hs(i);
           vec2 g = vec2(hs(i + 3.1), hs(i + 7.7)) * .6 - .3; float l = length(f - g);
           return step(ambang, h) * smoothstep(.11, .0, l) * (.6 + .4 * sin(uWaktu * (1. + h * 3.) + h * 40.)); }
+        vec3 galaksi(vec3 d, vec3 pus, float uk, float miring, vec3 wr) {   // spiral dua lengan yang dilihat miring
+          vec3 ex = normalize(cross(pus, vec3(0., 1., 0.))), ey = cross(ex, pus); vec2 q = vec2(dot(d, ex), dot(d, ey)) / uk; if (dot(d, pus) < 0. || dot(q, q) > 2.2) return vec3(0.);
+          float cm = cos(miring), sm = sin(miring); q = mat2(cm, -sm, sm, cm) * q; q.y *= 2.5; float r = length(q), a = atan(q.y, q.x);
+          float lengan = pow(.5 + .5 * cos(a * 2. + log(r + .04) * 5.5 - uWaktu * .10), 2.2), n = ns(q * 7. + 3.) * .6 + ns(q * 17.) * .4; float t = exp(-r * 2.9) * (1. - smoothstep(1.0, 1.45, r));
+          return wr * t * (.30 + lengan * (.6 + n * 1.5)) * 2.4 + vec3(.95, .92, 1.) * t * lengan * step(.86, hs(floor(q * 46.))) * 1.6 + vec3(1., .90, .86) * exp(-r * r * 46.) * 2.6; }
         void main() {
           vec3 d = normalize(vA); float h = max(d.y, 0.); float s = max(dot(d, uSurya), 0.);
           vec3 c = mix(uBawah, uTengah, smoothstep(.0, .26, h)); c = mix(c, uAtas, smoothstep(.14, .72, h));
@@ -125,21 +131,29 @@ export class Dunia {
           vec2 uv = d.xz / (h + .14); float a = fbm(uv * vec2(.75, 1.7) + vec2(uWaktu * .006, 0.)); float a2 = fbm(uv * vec2(1.6, 4.2) - vec2(uWaktu * .010, 3.));
           float aw = smoothstep(.50, .80, a * .72 + a2 * .34) * smoothstep(.015, .16, h) * (1. - smoothstep(.65, 1., h) * .6);
           float kena = smoothstep(.45, .85, a2 + s * .35); c = mix(c, mix(uAwanGelap, uAwan, kena) * (1. + s * s * .5), aw * .78);
-          // wilayah: langit menjadi kubah bintang dengan cincin rasi
+          // langit yang menggelap selagi jurus diisi: awan dan cakrawala tersisa sebagai bayangan berwarna jurus
+          if (uGelap > .001) {
+            float L = dot(c, vec3(.30, .52, .18)); vec3 g = vec3(.006, .008, .016) + uWarnaGelap * (.020 + L * .085 + aw * kena * .17 + pow(max(1. - h, 0.), 7.) * .10 + pow(s, 6.) * .08);
+            g += vec3(.85, .92, 1.) * bintang(d, 38., .80) * smoothstep(.04, .4, h) * (1. - aw) * .55; c = mix(c, g, uGelap);
+          }
+          // wilayah: ruang hampa ungu-biru dengan galaksi, kepingan melayang, dan hujan bintang
           if (uWilayah > .001) {
             float el = asin(clamp(d.y, -1., 1.)), az = atan(d.x, -d.z);
-            vec3 w = mix(vec3(.012, .040, .046), vec3(.004, .010, .014), smoothstep(-.1, .9, d.y));
+            vec3 w = mix(vec3(.030, .022, .105), vec3(.006, .006, .030), smoothstep(-.1, .8, d.y));
             float neb = fbm(vec2(az * 1.7 + 3., el * 3. + uWaktu * .02) + fbm(vec2(az * 3., el * 4. - uWaktu * .03)) * 1.4);
-            w += mix(vec3(.02, .26, .20), vec3(.55, .30, .08), smoothstep(.35, .75, fbm(vec2(az * 1.2 - 5., el * 2.)))) * smoothstep(.48, .95, neb) * .95;
-            w += vec3(1., .97, .88) * (bintang(d, 22., .72) * 2.2 + bintang(d, 48., .72) * 1.2 + bintang(d, 90., .8) * .7);
-            float cr = 0.; vec3 pus = normalize(vec3(0., .50, -.866)); float rp = acos(clamp(dot(d, pus), -1., 1.)); vec3 e1 = normalize(cross(pus, vec3(0, 1, 0))), e2 = cross(pus, e1); float th = atan(dot(d, e2), dot(d, e1));
-            for (int i = 0; i < 4; i++) { float fi = float(i), R = .20 + fi * .17, ar = th + uWaktu * (.10 + fi * .05) * (mod(fi, 2.) * 2. - 1.);
-              cr += (1. - smoothstep(.0014, .0042, abs(rp - R))) * step(.12, fract(ar * (2. + fi) * .31831));
-              cr += (1. - smoothstep(.003, .007, abs(rp - R - .022))) * step(.86, fract(ar * (12. + fi * 6.) * .15915)) ; }
-            w += vec3(1., .82, .46) * cr * 1.7; float inti = 1. - smoothstep(.085, .092, rp); float kor = exp(-max(rp - .09, 0.) * 17.);
-            w = mix(w + vec3(1., .93, .78) * kor * 2.4, vec3(0.), inti);
+            w += mix(vec3(.10, .16, .95), vec3(.46, .16, .95), smoothstep(.35, .75, fbm(vec2(az * 1.2 - 5., el * 2.)))) * smoothstep(.50, 1.0, neb) * .42;
+            w += vec3(.62, .55, 1.) * exp(-pow((el - .045 - neb * .07) / .055, 2.)) * smoothstep(.36, .82, neb) * .62;   // awan terang di cakrawala
+            w += vec3(.92, .93, 1.) * (bintang(d, 22., .72) * 2.2 + bintang(d, 48., .72) * 1.2 + bintang(d, 90., .8) * .7);
+            w += galaksi(d, normalize(vec3(-.52, .36, -.86)), .27, .50, vec3(.40, .32, 1.)) + galaksi(d, normalize(vec3(.50, .33, -.86)), .25, -.62, vec3(.62, .32, 1.)) + galaksi(d, normalize(vec3(-.13, .19, -1.)), .08, .2, vec3(.36, .50, 1.));
+            for (int i = 0; i < 2; i++) { float fi = float(i); vec2 p = vec2(az * (3.4 + fi * 2.6) + fi * 3.7, el * (3.6 + fi * 2.8) + uWaktu * (.035 + fi * .02)); vec2 n = floor(p), f = fract(p) - .5; float h1 = hs(n + fi * 17.), h2 = hs(n + 5.3);
+              if (h1 > .56 && el > .10) { f.x += f.y * (h2 - .5) * .7; vec2 u = vec2(.10 + h2 * .13, .16 + h1 * .15), k = u - abs(f - (vec2(h2, h1) - .5) * .25); float dalam = min(k.x, k.y); float kaca = step(0., dalam), rim = kaca * (1. - smoothstep(.0, .022, dalam));
+                w = mix(w, w * .55 + vec3(.16, .13, .52) * (.35 + fbm(p * 5.) * .9) + vec3(.9, .9, 1.) * step(.93, hs(floor(p * 34.))) * .55, kaca * .85); w += vec3(.50, .44, 1.) * rim * (.45 + .55 * h2); } }
+            float kol = floor(az * 46.), hk = hs(vec2(kol, 3.)); float jt = fract(el * 1.1 + uWaktu * (.16 + hk * .30) + hk * 9.); w += vec3(.66, .62, 1.) * step(.70, hk) * exp(-abs(fract(az * 46.) - .5) * 12.) * pow(jt, 9.) * 1.5 * smoothstep(.02, .12, el);   // hujan bintang
+            vec3 pus = normalize(vec3(0., .375, -.927)); float rp = acos(clamp(dot(d, pus), -1., 1.)), dz = az, atasnya = step(asin(pus.y), el);
+            w += vec3(.50, .44, 1.) * exp(-abs(dz) * 120.) * (.30 + .70 * atasnya) * .7 * smoothstep(.02, .3, el);       // berkas tegak dari bintang puncak
+            float inti = 1. - smoothstep(.052, .057, rp); w = mix(w + vec3(.78, .74, 1.) * exp(-max(rp - .055, 0.) * 46.) * 2.2 + vec3(.45, .36, 1.) * (exp(-max(rp - .055, 0.) * 9.) * .22 + exp(-pow((rp - .115) / .004, 2.)) * .7), vec3(0.), inti);
             float batas = smoothstep(-.15, .15, uWilayah * 3.6 - 1.7 - d.y - fbm(vec2(az * 4., el * 4.)) * .5);
-            c = mix(c, w, clamp(batas, 0., 1.)) + vec3(1., .8, .4) * batas * (1. - batas) * 3.;
+            c = mix(c, w, clamp(batas, 0., 1.)) + vec3(.55, .45, 1.) * batas * (1. - batas) * 3.;
           }
           gl_FragColor = vec4(c, 1.); }`,
     });
@@ -160,7 +174,7 @@ export class Dunia {
           vec3 rum = mix(uTanah, mix(uTanah, uUjung, .75), clamp(besar * 1.2 - .1 + guratan * .25, 0., 1.)); rum = mix(mix(uAkar, uTanah, .55 + kecil * .35), rum, .35 + jauh * .65);
           vec4 bk = texture2D(uBekas, (q - vec2(${LUAS.x0}., ${LUAS.z0}.)) / vec2(${LUAS.w}., ${LUAS.h}.)); float hg = clamp(bk.r * 1.25 - ns(q * 1.7) * .28, 0., 1.);
           vec3 tanahK = mix(vec3(.16, .115, .07), vec3(.055, .045, .035), smoothstep(.35, .95, hg)) * (.75 + .5 * ns(q * 5.));
-          diffuseColor.rgb = mix(rum, tanahK, smoothstep(.12, .5, hg)); diffuseColor.rgb *= 1. - uWilayah * .5;`)
+          diffuseColor.rgb = mix(rum, tanahK, smoothstep(.12, .5, hg)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.05, .04, .15) * (.5 + besar), uWilayah * .85);`)
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vec3(1., .32, .06) * smoothstep(.93, 1., bk.r) * smoothstep(.62, .85, ns(q * 2.6)) * .0;');
     };
     this.tanah = new THREE.Mesh(g, m); this.tanah.receiveShadow = true; this.scene.add(this.tanah);
@@ -202,13 +216,14 @@ export class Dunia {
           vec3 p = vec3(o.x, y0, o.y); p.xz += sisi * position.x * aLain.x * (1. + uWilayah * .2); p.xz += lengkung * t * t * tg * .85; p.y += t * tg * (1. - .42 * a2 * t); vP = p; vN = normalize(vec3(lengkung.x * .5 - s * .6, 1., lengkung.y * .5 + c * .6));
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`,
       fragmentShader: /* glsl */`
-        varying float vTi, vAcak, vHangus, vAwan; varying vec3 vP, vN; uniform vec3 uAkar, uUjung, uKilau, uSurya, uWarnaSurya, uKabut, uWarnaTerang; uniform float uKuatKabut, uWilayah; uniform vec4 uTerang;
+        varying float vTi, vAcak, vHangus, vAwan; varying vec3 vP, vN; uniform vec3 uAkar, uUjung, uKilau, uSurya, uWarnaSurya, uKabut, uWarnaTerang; uniform vec3 uWarnaGelap; uniform float uKuatKabut, uWilayah, uGelap; uniform vec4 uTerang;
         void main() {
           float vT = clamp(vTi, 0., 1.); vec3 V = normalize(vP - cameraPosition); float jr = length(vP - cameraPosition);
           vec3 c = mix(uAkar, uUjung, pow(vT, 1.25) * (.72 + vAcak * .4)); c = mix(c, uKilau, smoothstep(.55, 1., vT) * smoothstep(.45, .85, vAwan) * .55);
           float tembus = pow(max(dot(V, uSurya), 0.), 4.) * vT; c += uWarnaSurya * uUjung * tembus * 1.15; c *= .62 + .55 * vT;
           c = mix(c, vec3(.07, .055, .04) * (1. + vAcak), smoothstep(.15, .6, vHangus));
-          c *= 1. - uWilayah * .62; c += uUjung * uWilayah * vT * vec3(.10, .34, .28);
+          c *= 1. - uGelap * .90; c += uWarnaGelap * uGelap * vT * (.020 + vAcak * .030);
+          c = mix(c, vec3(.020, .016, .070) * (.4 + vT) + vec3(.20, .15, .78) * vT * vT * (.18 + vAcak * .32), uWilayah * .92);
           float lt = uTerang.w * exp(-dot(vP - uTerang.xyz, vP - uTerang.xyz) / 420.); c += uWarnaTerang * lt * (.25 + vT) * .9;
           float f = 1. - exp(-pow(uKuatKabut * jr, 2.) * 1.); c = mix(c, uKabut, f); gl_FragColor = vec4(c, 1.); }`,
     });
@@ -233,7 +248,7 @@ export class Dunia {
       }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aT', new THREE.Float32BufferAttribute(tt, 1)); g.setIndex(idx);
       const m = new THREE.ShaderMaterial({ uniforms: { ...this.u, uC: { value: new THREE.Color(T.gunung[k]) } }, side: THREE.DoubleSide, vertexShader: 'attribute float aT; varying float vT; varying vec3 vP; void main(){ vT = aT; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-        fragmentShader: `varying float vT; varying vec3 vP; uniform vec3 uC, uKabut, uWarnaSurya, uSurya; uniform float uWilayah; void main(){ vec3 d = normalize(vP - cameraPosition); float s = pow(max(dot(d, uSurya), 0.), 6.); vec3 c = mix(uKabut, uC, smoothstep(-6., ${(t * 0.62).toFixed(1)}, vP.y)); c += uWarnaSurya * s * .28; c = mix(c, vec3(.01, .035, .04), uWilayah * .92); gl_FragColor = vec4(c, 1.); }` });
+        fragmentShader: `varying float vT; varying vec3 vP; uniform vec3 uC, uKabut, uWarnaSurya, uSurya; uniform float uWilayah, uGelap; void main(){ vec3 d = normalize(vP - cameraPosition); float s = pow(max(dot(d, uSurya), 0.), 6.); vec3 c = mix(uKabut, uC, smoothstep(-6., ${(t * 0.62).toFixed(1)}, vP.y)); c += uWarnaSurya * s * .28; c = mix(c, uKabut * .55, uGelap * .92); c = mix(c, vec3(.022, .016, .075), uWilayah * .92); gl_FragColor = vec4(c, 1.); }` });
       const M = new THREE.Mesh(g, m); M.frustumCulled = false; grup.add(M);
     });
     this.scene.add(grup);
@@ -275,15 +290,23 @@ export class Dunia {
     for (let i = 0; i < n; i++) { const a = (R() - 0.5) * 2.4, r = 3 + 62 * Math.pow(R(), 1.1), k = Math.sin(i * 0.37) * 2.5, x = Math.sin(a) * r + k, z = 3 - Math.cos(a) * r + k; p.set([x, tinggi(x, z) + 0.52 + R() * 0.28, z], i * 3); pal[Math.floor(R() * 3)].toArray(c, i * 3); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3));
     const m = new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: `attribute vec3 color; varying vec3 vC; varying float vJ, vH; uniform float uWaktu; uniform sampler2D uBekas; void main(){ vC = color; vec3 q = position; q.x += sin(uWaktu * 2. + position.z) * .07; vec4 bk = texture2D(uBekas, (q.xz - vec2(${LUAS.x0}., ${LUAS.z0}.)) / vec2(${LUAS.w}., ${LUAS.h}.)); vH = max(bk.r, bk.g); vec4 v = viewMatrix * vec4(q, 1.); vJ = -v.z; gl_Position = projectionMatrix * v; gl_PointSize = clamp(130. / -v.z, 1.5, 15.); }`,
-      fragmentShader: 'varying vec3 vC; varying float vJ, vH; uniform vec3 uKabut; uniform float uWilayah; void main(){ if (vH > .3) discard; vec2 q = gl_PointCoord - .5; float a = atan(q.y, q.x), r = length(q); if (r > .30 + .16 * cos(a * 5.)) discard; vec3 c = mix(vC, vec3(1., .75, .2), step(r, .12)); gl_FragColor = vec4(mix(c * (1. - uWilayah * .5), uKabut, clamp(vJ / 170., 0., .7)), 1.); }' });
+      fragmentShader: 'varying vec3 vC; varying float vJ, vH; uniform vec3 uKabut; uniform float uWilayah, uGelap; void main(){ if (vH > .3) discard; vec2 q = gl_PointCoord - .5; float a = atan(q.y, q.x), r = length(q); if (r > .30 + .16 * cos(a * 5.)) discard; vec3 c = mix(vC, vec3(1., .75, .2), step(r, .12)); gl_FragColor = vec4(mix(c * (1. - max(uWilayah * .62, uGelap * .80)), uKabut, clamp(vJ / 170., 0., .7)), 1.); }' });
     const b = this.bunga = new THREE.Points(g, m); b.frustumCulled = false; this.scene.add(b); g.setDrawRange(0, this.jumlahBunga || n);
   }
 
   // gelombang kejut yang merebahkan rumput dan melebar
   kejut(x, z, kuat = 1, laju = 34, sampai = 50) { this.gelombang.push({ x, z, r: 0.5, kuat, laju, sampai }); if (this.gelombang.length > 6) this.gelombang.shift(); }
 
+  // langit menggelap dan mengambil warna jurus: k 0..1. Hanya game yang memintanya; tanpa itu semuanya tetap seperti temanya.
+  gelapkan(k, warna = null) { this.gelapMau = k; if (warna) this.warnaGelapMau.set(warna); }
+  terangkan() { this.gelapMau = 0; if (this.u.uGelap.value) { this.u.uGelap.value = 0; this._terapGelap(); } }
+  _terapGelap() {
+    const T = this.T, u = this.u, g = u.uGelap.value, W = u.uWarnaGelap.value; this.surya.intensity = T.kuatSurya * (1 - 0.86 * g); this.surya.color.set(T.warnaSurya).lerp(W, 0.6 * g); this.langitCahaya.intensity = T.kuatLangit * (1 - 0.48 * g); this.langitCahaya.color.set(T.cahayaLangit).lerp(_w1.copy(W).lerp(_w2.set('#ffffff'), 0.2), 0.8 * g);
+    u.uKabut.value.copy(this._kabut0).lerp(_w1.copy(W).multiplyScalar(0.085), 0.94 * g); this.scene.fog.color.copy(u.uKabut.value);
+  }
+
   langkah(dt, waktu) {
-    this.u.uWaktu.value = waktu;
+    this.u.uWaktu.value = waktu; const uG = this.u.uGelap; if (this.gelapMau > 0 || uG.value > 0) { if (uG.value < 0.02) this.u.uWarnaGelap.value.copy(this.warnaGelapMau); else this.u.uWarnaGelap.value.lerp(this.warnaGelapMau, 1 - Math.exp(-dt * 5)); uG.value += (this.gelapMau - uG.value) * (1 - Math.exp(-dt * (this.gelapMau > uG.value ? 6 : 1.7))); if (!this.gelapMau && uG.value < 0.004) uG.value = 0; this._terapGelap(); }
     this.gelombang = this.gelombang.filter(g => (g.r += g.laju * dt) < g.sampai);
     for (let i = 0; i < 6; i++) { const g = this.gelombang[i], v = this.u.uGelombang.value[i]; if (g) v.set(g.x, g.z, g.r, g.kuat * Math.pow(1 - g.r / g.sampai, 0.8)); else v.w = 0; }
     // rumput tumbuh kembali pelan-pelan

@@ -22,7 +22,9 @@ export const POSE = {
   bulan: { j: J_CUBIT, f: [[-3, 46, 62, 34, 0], LURUS(0), LURUS(8), LURUS(17)] },
   tanduk: { j: J_TUTUP, f: [LURUS(-6), TEKUK, TEKUK, LURUS(12)] },
   tiga: { j: J_TUTUP, f: [LURUS(-10), LURUS(0), LURUS(9), TEKUK] },
+  cakar: { j: [[-0.022, 0.020, -0.008], [-0.050, 0.043, -0.016], [-0.074, 0.065, -0.030], [-0.084, 0.088, -0.048]], f: [[-13, 12, 58, 40, 0], [-3, 9, 56, 40, 0], [8, 12, 58, 40, 0], [19, 16, 58, 38, 0]] },
 };
+POSE.mekar = POSE.telapak;                                        // dua telapak terbuka bersamaan
 
 export function campurPose(a, b, k) {
   const m = (x, y) => x.map((v, i) => Array.isArray(v) ? m(v, y[i]) : v + (y[i] - v) * k);
@@ -64,17 +66,18 @@ const jrk = (a, b) => pjg(kurang(a, b));
 
 // Kenali segel dari 21 titik 3D (ditambah titik layar bila ada). `lalu` = hasil sebelumnya (histeresis supaya tidak berkedip).
 // Ambang jari lurus diukur dari foto tangan asli: jari terbuka 0,89-0,99; jari terlipat 0,22-0,64.
-export function kenali(P, lalu = null, lm = null, aspek = 4 / 3) {
+// `cakar`: hanya dikenali bila game memintanya, supaya game lain tetap membaca bentuk setengah menekuk seperti semula.
+export function kenali(P, lalu = null, lm = null, aspek = 4 / 3, cakar = false) {
   const s = Math.max(1e-4, jrk(P[0], P[9]));
   const arahTelapak = kurang(P[9], P[0]).map(v => v / s);
-  const lurus = [], buka = [];
+  const lurus = [], buka = [], arah = [], dariCakar = cakar && lalu && lalu.segel === 'cakar';
   for (let i = 0; i < 4; i++) {
     const a = 5 + i * 4;
     const total = jrk(P[a], P[a + 1]) + jrk(P[a + 1], P[a + 2]) + jrk(P[a + 2], P[a + 3]) + 1e-6;
     const d = kurang(P[a + 3], P[a]);
     const rasio = pjg(d) / total;
     const searah = titik(d, arahTelapak) / (pjg(d) + 1e-6);
-    lurus.push(rasio);
+    lurus.push(rasio); arah.push(searah);
     const sudah = lalu && lalu.buka[i];
     buka.push(rasio > (sudah ? 0.75 : 0.82) && searah > (sudah ? 0.1 : 0.25));
   }
@@ -96,7 +99,8 @@ export function kenali(P, lalu = null, lm = null, aspek = 4 / 3) {
   const silang = beda < (lalu && lalu.segel === 'silang' ? 0.235 : 0.19);   // V sungguhan 0,27 ke atas; silang atau rapat di bawah 0,2
   const [t, g, m, k] = buka;
   let segel = 'lain';
-  if (cubit && g && m) segel = 'bulan';
+  if (cakar && !cubit && bentukCakar(lurus, arah, jumpa(8), dariCakar)) segel = 'cakar';
+  else if (cubit && g && m) segel = 'bulan';
   else if (cubit && !(t && g)) segel = 'jentik';
   else if (!t && g && m && k) segel = 'bulan';                      // telunjuk menekuk sendiri: jempol tertutup dari kamera
   else if (t && g && m && k) segel = 'telapak';
@@ -108,8 +112,16 @@ export function kenali(P, lalu = null, lm = null, aspek = 4 / 3) {
   return { segel, buka, cubit, beda, lurus, s };
 }
 
+// Cakar = keempat jari sama-sama setengah menekuk, seperti menggenggam bola: di antara telapak (0,89 ke atas) dan kepalan (di bawah 0,64).
+function bentukCakar(lurus, arah, jempol, sudah) {
+  const rata = (lurus[0] + lurus[1] + lurus[2] + lurus[3]) / 4, kecil = Math.min(...lurus), besar = Math.max(...lurus);
+  if (sudah) return rata > 0.58 && rata < 0.905 && kecil > 0.44 && besar < 0.97 && arah.filter(a => a > 0).length > 2 && jempol > 0.34;
+  return rata > 0.655 && rata < 0.87 && kecil > 0.55 && besar < 0.92 && besar - kecil < 0.25 && arah.filter(a => a > 0.15).length > 2 && jempol > 0.44;
+}
+
 // Gambar kecil tangan (SVG) untuk panduan, dibuat dari pose yang sama dengan yang dikenali
 export function gambarTangan(nama, { isi = 'currentColor', kiri = false } = {}) {
+  if (nama === 'mekar') { const satu = (k, x, r) => `<g transform="translate(${x} 22) rotate(${r} 30 60) scale(.62)">${gambarTangan('telapak', { isi, kiri: k }).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>`; return `<svg viewBox="-16 -2 132 106" aria-hidden="true">${satu(true, -10, -10)}${satu(false, 48, 10)}</svg>`; }
   const P = putar(titikPose(POSE[nama]), nama === 'jentik' || nama === 'bulan' ? 0.75 : 0.12, 0, 0);
   const m = kiri ? -1 : 1, X = p => (50 + p[0] * 400 * m).toFixed(1), Y = p => (92 - p[1] * 430).toFixed(1);
   const jalur = ids => 'M' + ids.map(i => `${X(P[i])} ${Y(P[i])}`).join('L');

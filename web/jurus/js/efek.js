@@ -22,11 +22,11 @@ const VERT_P = /* glsl */`
     else { float r = aX.z + tt * aX.w, c = cos(r), s = sin(r); mv.xy += mat2(c, s, -s, c) * q * sz; }
     gl_Position = projectionMatrix * mv; }`;
 
-class Partikel {
-  constructor(n, frag, blending, u, urut) {
+export class Partikel {
+  constructor(n, frag, blending, u, urut, vert = VERT_P) {
     this.n = n; this.i = 0; const g = this.g = new THREE.InstancedBufferGeometry(); const q = new THREE.PlaneGeometry(1, 1); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); g.instanceCount = n; this.a = {};
     for (const k of ['aP0', 'aV', 'aW', 'aC', 'aX']) { const at = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, at); this.a[k] = at; }
-    this.a.aP0.array.fill(-999); this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT_P, fragmentShader: frag, transparent: true, depthWrite: false, blending })); this.m.frustumCulled = false; this.m.renderOrder = urut; this.awal = 0; this.baru = 0;
+    this.a.aP0.array.fill(-999); this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, vertexShader: vert, fragmentShader: frag, transparent: true, depthWrite: false, blending })); this.m.frustumCulled = false; this.m.renderOrder = urut; this.awal = 0; this.baru = 0;
   }
   tambah(p, v, umur, s0, s1, jenis, warna, alfa, seret, grav, putar, ekor, t) {
     const i = this.i, o = i * 4, a = this.a; this.i = (i + 1) % this.n; this.baru++;
@@ -43,13 +43,13 @@ class Partikel {
 export class Efek {
   constructor(scene, dunia, mutu) {
     this.scene = scene; this.dunia = dunia; this.t = 0; this.kali = mutu.partikel; this.aktif = [];
-    this.u = { uT: { value: 0 }, uSuryaV: { value: V(0, 1, 0) }, uWarnaSurya: dunia.u.uWarnaSurya, uKabut: dunia.u.uKabut, uWilayah: dunia.u.uWilayah };
+    this.u = { uT: { value: 0 }, uSuryaV: { value: V(0, 1, 0) }, uWarnaSurya: dunia.u.uWarnaSurya, uKabut: dunia.u.uKabut, uWilayah: dunia.u.uWilayah, uGelap: dunia.u.uGelap };
     this.sinar = new Partikel(9000, /* glsl */`varying vec2 vUv; varying vec4 vC; varying vec3 vI; void main() { float r = length(vUv); if (r > 1.) discard; float a = vI.y < .5 || vI.y > 3.5 ? pow(1. - r, 1.6) * 1.6 : exp(-r * r * 4.5) - .011; float f = vI.y > 3.5 ? smoothstep(0., .25, vI.x) : 1. - smoothstep(.55, 1., vI.x); a *= f; gl_FragColor = vec4(vC.rgb * vC.a * (a + a * a * 1.4), 1.); }`, THREE.AdditiveBlending, this.u, 6);
-    this.asap = new Partikel(1500, /* glsl */`varying vec2 vUv; varying vec4 vC; varying vec3 vI; varying float vJ; uniform vec3 uSuryaV, uWarnaSurya, uKabut; uniform float uT, uWilayah; ${DERAU3}
+    this.asap = new Partikel(1500, /* glsl */`varying vec2 vUv; varying vec4 vC; varying vec3 vI; varying float vJ; uniform vec3 uSuryaV, uWarnaSurya, uKabut; uniform float uT, uWilayah, uGelap; ${DERAU3}
       void main() { float r = length(vUv); if (r > 1.) discard; float u = vI.x; if (1.475 - r < .10 + u * .42) discard; vec3 pn = vec3(vUv * 1.7 + vI.z * 31., vI.z * 9. + uT * .16 + u * .5); float n = n31(pn) * .62 + n31(pn * 2.4 + 7.) * .38; float isi = 1. - r + (n - .5) * .95; float a = smoothstep(.10 + u * .42, .30 + u * .55, isi) * vC.a * (1. - smoothstep(.45, 1., u)) * smoothstep(0., .05, u); if (a < .004) discard;
         vec3 nn = normalize(vec3(vUv + (n - .5) * 1.1, sqrt(max(0., 1. - r * r)) + .2)); float l = dot(nn, uSuryaV) * .5 + .5; l = mix(l, smoothstep(.42, .62, l), .45); vec3 c = vC.rgb * mix(vec3(.34, .36, .40), vec3(1.05) + uWarnaSurya * .28, l);
         if (vI.y > 2.5) { float p = clamp((1. - u * 1.75) * 1.5 + (n - .5) * 1.5 + (.42 - r) * .7, 0., 1.6); vec3 api = mix(vec3(.10, .07, .06), vC.rgb, smoothstep(.15, .62, p)); api = mix(api, mix(vC.rgb, vec3(1., .95, .75), .65) * 2.6, smoothstep(.62, 1.15, p)); c = api * (1. + smoothstep(.3, 1., p) * 1.5); }
-        c = mix(c * (1. - uWilayah * .55), uKabut * (1. - uWilayah * .8), clamp(vJ / 260., 0., .55)); gl_FragColor = vec4(c, a); }`, THREE.NormalBlending, this.u, 5);
+        c = mix(c * (1. - max(uWilayah * .55, uGelap * .45)), uKabut * (1. - uWilayah * .8), clamp(vJ / 260., 0., .55)); gl_FragColor = vec4(c, a); }`, THREE.NormalBlending, this.u, 5);
     scene.add(this.sinar.m, this.asap.m); this._serpih();
     this.lampu = Array.from({ length: 4 }, () => { const l = new THREE.PointLight('#fff', 0, 90, 1.6); scene.add(l); return { l, k: 0, sisa: 0, lama: 1 }; });
     this.distorsi = []; this.gBola = new THREE.IcosahedronGeometry(1, 24); this.gHalus = new THREE.SphereGeometry(1, 40, 26);

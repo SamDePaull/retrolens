@@ -7,7 +7,7 @@ const KERAS = { klik: 2.6, hantam: 1.7, pecah: 2.6, batal: 4, penuh: 2.2, muncul
 const REKAMAN = {
   ledak: { gema: 0.28, maks: 7 }, runtuh: { vol: 0.85, lapis: 0.35, gema: 0.25, maks: 4 }, hantam: { vol: 0.95, lapis: 0.45, gema: 0.12, maks: 7 }, hempas: { vol: 0.85, lapis: 0.4, gema: 0.3, maks: 4 },
   tembak: { vol: 0.9, lapis: 0.5, gema: 0.3 }, menciut: { vol: 0.9, lapis: 0.45, gema: 0.2 }, gerhana: { vol: 1.25, lapis: 0.5, gema: 0.35 }, wilayah: { vol: 1.1, lapis: 0.5, gema: 0.4 }, meteor: { vol: 0.5, lapis: 0.5, gema: 0.15, maks: 5 },
-  api: { vol: 0.9, lapis: 0.4, gema: 0.2, maks: 3 }, petir: { vol: 1.7, lapis: 0.5, gema: 0.4, maks: 5 }, angin: { vol: 1.1, lapis: 0.6, gema: 0.35, maks: 3 }, air: { vol: 1.0, lapis: 0.4, gema: 0.25, maks: 3 }, tanah: { vol: 1.0, lapis: 0.4, gema: 0.25, maks: 3 }, bayangan: { vol: 0.8, lapis: 0.7, gema: 0.3 },
+  api: { vol: 0.9, lapis: 0.4, gema: 0.2, maks: 3 }, petir: { vol: 1.7, lapis: 0.5, gema: 0.4, maks: 5 }, angin: { vol: 1.1, lapis: 0.6, gema: 0.35, maks: 3 }, air: { vol: 1.0, lapis: 0.4, gema: 0.25, maks: 3 }, tanah: { vol: 1.0, lapis: 0.4, gema: 0.25, maks: 3 }, bayangan: { vol: 0.8, lapis: 0.7, gema: 0.3 }, bunga: { vol: 0.8, lapis: 0.5, gema: 0.35, maks: 3 },
 };
 const BERSAMA = { folder: new URL('../suara/', import.meta.url).href, efek: { ledak: 3, runtuh: 2, hantam: 3, hempas: 2 } };
 
@@ -109,6 +109,8 @@ export class Suara {
       case 'tangkap': N(hz(86 + (Math.random() * 5 | 0)), 0.3, { vol: 0.07, gema: 0.5 }); break;
       case 'hempas': B(0.6, 400, { vol: 0.7, q: 0.8, f2: 2600, gema: 0.4 }); N(90, 0.5, { vol: 0.8, geser: 0.35 }); break;
       case 'wilayah': N(41, 5, { vol: 0.9, geser: 0.8, masuk: 0.3, gema: 0.5 }); for (const n of [50, 57, 62, 65, 69, 74]) N(hz(n), 4.6, { tipe: 'triangle', vol: 0.07, masuk: 0.6, kapan: rnd(0, 0.4), gema: 0.9 }); B(3, 120, { vol: 0.5, tipe: 'lowpass', f2: 2200, masuk: 1.6, coklat: true }); for (let i = 0; i < 3; i++) this.taiko(0.9, 0.15 + i * 0.32, 60 - i * 6); break;
+      case 'bunga': for (const [i, n] of [69, 74, 78, 81, 86].entries()) N(hz(n), 1.8, { vol: 0.10, kapan: i * 0.05, gema: 0.8 }); B(1.4, 2600, { vol: 0.30, q: 1.4, f2: 6200, masuk: 0.12, gema: 0.5 }); N(84, 0.6, { vol: 0.6, geser: 0.5 }); break;
+      case 'kelopak': N(hz(88 + (Math.random() * 6 | 0)), 0.35, { vol: 0.08 * v, gema: 0.5 }); B(0.16, 4200, { vol: 0.16 * v, q: 1.6, f2: 7200 }); break;
       case 'meteor': B(0.8, 2600, { vol: 0.22 * v, q: 1.6, f2: 300 }); N(rnd(700, 1100), 0.7, { vol: 0.05 * v, geser: 0.3 }); break;
       // --- ninja
       case 'segel': { const n = [57, 60, 62, 64, 67, 69][p.i || 0]; B(0.06, 1500, { vol: 0.5, q: 0.8 }); B(0.03, 5000, { vol: 0.25, tipe: 'highpass' }); this.petik(n, 0.42, 0.0, null, 0.997, 0.7); N(hz(n + 12), 0.4, { vol: 0.06, gema: 0.6 }); break; }

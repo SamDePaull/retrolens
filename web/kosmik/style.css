@@ -1,1 +1,4 @@
 :root{--tinta:#0b1716;--gading:#f6ecd4;--aksen:#ffb054;--bintang:#ffcf63;--bahaya:#ff7a5c;--tepi:rgba(246,236,212,.30);--kaca:rgba(11,23,22,.52);--kaca2:rgba(35,66,62,.80);--kaca3:rgba(11,23,22,.74);--tirai:rgba(9,20,19,.90);--bayang:rgba(9,20,19,.72);--bayang2:rgba(9,20,19,.85);--sudut:4px;--tajuk:"Shippori Mincho B1","Hiragino Mincho ProN",Georgia,serif;--tebal:800;--badan:"Zen Kaku Gothic New","M PLUS 1p","Hiragino Sans",system-ui,sans-serif;--sela:#0b1716}
+#bilah button small{display:block;font:500 11.5px/1.2 var(--badan);opacity:.82}
+#bilah button.nyala small{opacity:1}
+@media(max-width:640px){#bilah{gap:3px;padding-inline:6px}#bilah button{padding-inline:2px}#bilah button span{font-size:11.5px;hyphens:none}#bilah button small{display:none}}

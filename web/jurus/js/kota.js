@@ -63,7 +63,7 @@ export class Kota {
             dasar = mix(dasar, vec3(.045, .038, .034), vData.z * (.55 + .45 * noda)); pancar *= 1. - vData.z; pancar += vec3(1., .30, .05) * smoothstep(.55, 1., vData.z) * smoothstep(.62, .80, ns3(uv * 3.2 + sd)) * .9;
             diffuseColor.rgb = dasar * (1. - uWilK * .45);`)
           .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = kasarK;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = logamK;')
-          .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += pancar + vec3(.10, .55, .42) * uWilK * pow(1. - max(dot(normalize(vNormal), normalize(vViewPosition)), 0.), 3.) * .8;');
+          .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += pancar + vec3(.36, .28, .95) * uWilK * pow(1. - max(dot(normalize(vNormal), normalize(vViewPosition)), 0.), 3.) * .8;');
       };
       mat.customProgramCacheKey = () => 'potongan';
       const m = new THREE.InstancedMesh(g, mat, kap); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
