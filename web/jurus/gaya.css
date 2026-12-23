@@ -47,10 +47,13 @@ h2{font-size:clamp(30px,4.6vw,46px)}
 /* cara main */
 .pengantar{margin:0 auto;font-size:17px;padding-right:max(0px,min(1080px,100%) - 66ch)}
 .kartu{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:26px 34px}
-.kartu article{display:grid;grid-template-columns:86px minmax(0,1fr);gap:2px 18px;align-items:start;align-content:start;grid-template-rows:auto auto 1fr}
-.kartu article>svg,.kartu article>.deret{grid-row:span 3;width:86px;height:auto;color:var(--w)}
+.kartu article{display:grid;grid-template-columns:86px minmax(0,1fr);gap:2px 18px;align-items:start;align-content:start;grid-template-rows:auto auto auto 1fr}
+.kartu article>svg,.kartu article>.deret{grid-row:span 4;width:86px;height:auto;color:var(--w)}
 .kartu h3{font:var(--tebal) 22px/1.15 var(--tajuk);margin:2px 0 0;color:var(--w)}
 .kartu p{margin:4px 0 0;font-size:15.5px;line-height:1.5}
+.kartu .seru{font-weight:700;opacity:.92}
+.kartu .seru b,.kartu .seru span{display:inline-block}
+.kartu .seru b{font-family:var(--tajuk);font-weight:var(--tebal);margin-right:.35em}
 .kartu .deret{display:flex;gap:2px}
 .kartu .deret svg{width:44px;height:54px;color:var(--w)}
 .kartu article.lebar{grid-template-columns:minmax(0,1fr)}
@@ -146,9 +149,9 @@ body[data-keadaan=menu] #pratinjau{opacity:1;visibility:visible}
 #apung b.salah{color:var(--bahaya)}
 
 #spanduk{position:absolute;left:0;right:0;top:max(12%,84px);text-align:center;opacity:0;visibility:hidden;color:var(--gading)}
-#spanduk strong{display:block;font:var(--tebal) clamp(36px,9vmin,98px)/1 var(--tajuk);text-shadow:0 0 40px var(--w),0 4px 18px rgba(0,0,0,.7);letter-spacing:.02em}
+#spanduk strong{display:block;word-break:keep-all;font:var(--tebal) min(clamp(36px,11vmin,116px),calc(62vw/var(--n,8)))/1 var(--tajuk);text-shadow:0 0 40px var(--w),0 4px 18px rgba(0,0,0,.7);letter-spacing:.02em}
 #spanduk span{display:inline-block;margin-top:12px;font-weight:700;font-size:clamp(15px,2.3vmin,21px);text-shadow:0 1px 8px #000}
-#spanduk.main{visibility:visible;animation:hentak 1.55s both}
+#spanduk.main{visibility:visible;animation:hentak 1.9s both}
 @keyframes hentak{0%{opacity:0;transform:scale(1.7);letter-spacing:.2em}9%{opacity:1;transform:scale(.97)}14%{transform:none}74%{opacity:1;transform:scale(1.03)}100%{opacity:0;transform:scale(1.09)}}
 #hitung{position:absolute;inset:0;display:none;place-content:center;text-align:center;gap:10px}
 #hitung.buka{display:grid}
@@ -166,7 +169,7 @@ body:not(.siap) #muat{display:flex}
   .mulai,.mulai button{width:100%}#petunjuk{bottom:122px;width:92vw}
 }
 @media(max-height:520px){#menu{gap:10px;padding:14px 24px}#menu .judul h1{font-size:44px}#menu .judul p{margin-top:4px}#alat{top:64px;grid-template-columns:1fr 1fr}#bilah button svg{height:32px}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}#spanduk.main{animation:diam 1.5s both!important;animation-duration:1.5s!important}@keyframes diam{0%,80%{opacity:1}100%{opacity:0}}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}#spanduk.main{animation:diam 1.9s both!important;animation-duration:1.9s!important}@keyframes diam{0%,80%{opacity:1}100%{opacity:0}}}
 claude-share:not(:defined){display:none}   /* tombol bagikan: hanya ada kalau halaman dibuka sebagai artifact */
 claude-share{--claude-color:var(--gading);--claude-background:var(--kaca);--claude-radius:var(--sudut);--claude-height:44px;--claude-font-family:var(--badan)}
-@media(max-width:760px) and (min-height:521px){#spanduk{top:150px;right:62px}#spanduk strong{font-size:clamp(26px,8vw,40px)}}   /* di bawah teks tujuan, di kiri tombol */
+@media(max-width:760px) and (min-height:521px){#spanduk{top:150px;left:12px;right:66px}#spanduk strong{font-size:min(clamp(26px,11vw,52px),calc((100vw - 96px)/var(--n,8)))}#spanduk span{text-wrap:balance}}   /* di bawah teks tujuan, di kiri tombol */

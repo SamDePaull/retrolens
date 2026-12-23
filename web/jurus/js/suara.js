@@ -1,14 +1,41 @@
-// Suara: semua dibuat langsung di browser (WebAudio), tanpa berkas rekaman. Efek, musik berlapis, dan pengucap nama jurus.
+// Suara: efek rekaman ditumpuk dengan suara buatan (WebAudio), ditambah musik berlapis dan seruan jurus berbahasa Jepang.
+// Rekaman yang gagal dimuat tidak menghentikan apa pun: suara buatan dan pengucap bawaan browser mengambil alih.
 const hz = n => 440 * Math.pow(2, (n - 69) / 12), rnd = (a, b) => a + Math.random() * (b - a);
 
 const KERAS = { klik: 2.6, hantam: 1.7, pecah: 2.6, batal: 4, penuh: 2.2, muncul: 2, tangkap: 3, tabir: 1.4, meteor: 3.4, segel: 1.8, kicau: 3.4, angin: 3, tebas: 5, bintang: 2, waktu: 7, tembak: 1.7, pusaran: 1.4, hempas: 1.5 };
+// Rekaman: vol = kerasnya, lapis = sisa suara buatan di bawahnya, gema = kiriman ke gema lembah, maks = berapa yang boleh berbunyi bersamaan
+const REKAMAN = {
+  ledak: { gema: 0.28, maks: 7 }, runtuh: { vol: 0.85, lapis: 0.35, gema: 0.25, maks: 4 }, hantam: { vol: 0.95, lapis: 0.45, gema: 0.12, maks: 7 }, hempas: { vol: 0.85, lapis: 0.4, gema: 0.3, maks: 4 },
+  tembak: { vol: 0.9, lapis: 0.5, gema: 0.3 }, menciut: { vol: 0.9, lapis: 0.45, gema: 0.2 }, gerhana: { vol: 1.25, lapis: 0.5, gema: 0.35 }, wilayah: { vol: 1.1, lapis: 0.5, gema: 0.4 }, meteor: { vol: 0.5, lapis: 0.5, gema: 0.15, maks: 5 },
+  api: { vol: 0.9, lapis: 0.4, gema: 0.2, maks: 3 }, petir: { vol: 1.7, lapis: 0.5, gema: 0.4, maks: 5 }, angin: { vol: 1.1, lapis: 0.6, gema: 0.35, maks: 3 }, air: { vol: 1.0, lapis: 0.4, gema: 0.25, maks: 3 }, tanah: { vol: 1.0, lapis: 0.4, gema: 0.25, maks: 3 }, bayangan: { vol: 0.8, lapis: 0.7, gema: 0.3 },
+};
+const BERSAMA = { folder: new URL('../suara/', import.meta.url).href, efek: { ledak: 3, runtuh: 2, hantam: 3, hempas: 2 } };
+
 export class Suara {
-  constructor(lagu = 'kosmik') { this.ctx = null; this.on = true; this.musikOn = true; this.ucapOn = true; this.lagu = lagu; this.tegang = 0; this._tegang = 0; this.batas = {}; this.langkah16 = 0; }
+  // isi: { folder, efek: { nama: jumlah versi }, seru: { kunci: teks cadangan } } milik tiap game
+  constructor(lagu = 'kosmik', isi = null) { this.ctx = null; this.on = true; this.musikOn = true; this.ucapOn = true; this.lagu = lagu; this.tegang = 0; this._tegang = 0; this.batas = {}; this.langkah16 = 0; this.rekam = {}; this.hidup = {}; this.seru = {}; this.teksSeru = isi?.seru || {}; this._ucapan = null; this.dimuat = isi ? this._muat(isi) : Promise.resolve(); }
+
+  // ---------------------------------------------------------------- rekaman: diunduh sejak awal, diurai sebelum pemain menyentuh apa pun
+  _muat(isi) {
+    const O = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!O) return Promise.resolve(); const urai = new O(1, 1, 44100);
+    const ambil = async (url, taruh) => { try { const r = await fetch(url); if (!r.ok) throw new Error(r.status); const d = await r.arrayBuffer(); taruh(await new Promise((ya, tidak) => urai.decodeAudioData(d, ya, tidak))); } catch (e) { console.warn('Rekaman dilewati:', url, e?.message || e); } };
+    const kerja = []; for (const P of [BERSAMA, isi]) for (const [n, banyak] of Object.entries(P.efek || {})) for (let i = 1; i <= banyak; i++) kerja.push(ambil(`${P.folder}${n}${i}.mp3`, b => (this.rekam[n] ||= []).push(b)));
+    for (const k of Object.keys(this.teksSeru)) kerja.push(ambil(`${isi.folder}seru/${k}.mp3`, b => { this.seru[k] = b; })); return Promise.all(kerja);
+  }
+  // Mengembalikan false kalau rekamannya tidak ada, supaya suara buatan dipakai penuh.
+  putar(nama, { vol = 1, laju = 1, kapan = 0, dari = 0, lama = 0, gema = 0.2, redup = 0, maks = 4 } = {}) {
+    const L = this.rekam[nama], C = this.ctx; if (!C || !L?.length) return false; let i = Math.floor(Math.random() * L.length); if (L.length > 1 && i === L.akhir) i = (i + 1) % L.length; L.akhir = i;
+    const s = C.createBufferSource(), g = C.createGain(), t = C.currentTime + kapan; s.buffer = L[i]; s.playbackRate.value = laju * rnd(0.95, 1.05); g.gain.setValueAtTime(vol, t); let u = s; if (redup) { const b = C.createBiquadFilter(); b.type = 'lowpass'; b.frequency.value = redup; b.Q.value = 0.4; s.connect(b); u = b; } u.connect(g).connect(this.bus); if (gema) { const x = C.createGain(); x.gain.value = gema; g.connect(x).connect(this.gema); }
+    s.start(t, dari); if (lama) { g.gain.setValueAtTime(vol, t + lama * 0.4); g.gain.exponentialRampToValueAtTime(0.001, t + lama); s.stop(t + lama + 0.05); }
+    const H = (this.hidup[nama] ||= []), a = { s, g }; H.push(a); s.onended = () => { const j = H.indexOf(a); if (j >= 0) H.splice(j, 1); g.disconnect(); }; if (H.length > maks) this._padam(H.shift(), 0.05); return true;
+  }
+  _padam(a, w) { const t = this.ctx.currentTime; a.g.gain.cancelScheduledValues(t); a.g.gain.setTargetAtTime(0, t, w); try { a.s.stop(t + w * 6); } catch (e) { /* sudah berhenti */ } }
 
   mulai() {
     if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume(); return; }
     const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const C = this.ctx = new A();
     this.utama = C.createGain(); this.utama.gain.value = this.on ? 0.85 : 0; const k = C.createDynamicsCompressor(); k.threshold.value = -14; k.ratio.value = 5; k.attack.value = 0.004; k.release.value = 0.22; const batas = C.createWaveShaper(), kb = new Float32Array(4097); for (let i = 0; i < 4097; i++) { const x = (i / 2048 - 1) * 3, a = Math.abs(x); kb[i] = Math.sign(x) * (a < 0.6 ? a : 0.6 + 0.37 * Math.tanh((a - 0.6) / 0.37)); } batas.curve = kb; const sepertiga = C.createGain(); sepertiga.gain.value = 1 / 3; this.utama.connect(k).connect(sepertiga).connect(batas).connect(C.destination);   // pembatas lembut: ledakan bertumpuk tidak pecah
+    this.vokal = C.createGain(); this.vokal.gain.value = this.on ? 1 : 0; this.vokal.connect(sepertiga);   // seruan tidak ikut tertekan saat ledakan besar
     this.bus = C.createGain(); this.bus.connect(this.utama); this.mus = C.createGain(); this.mus.gain.value = this.musikOn ? 0.60 : 0; this.redam = C.createGain(); this.mus.connect(this.redam).connect(this.utama);
     const n = C.sampleRate * 2; this.derau = C.createBuffer(1, n, C.sampleRate); const d = this.derau.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     this.coklat = C.createBuffer(1, n, C.sampleRate); const e = this.coklat.getChannelData(0); let l = 0; for (let i = 0; i < n; i++) { l = (l + 0.02 * d[i]) / 1.02; e[i] = l * 3.5; }
@@ -17,7 +44,7 @@ export class Suara {
     this.serak = C.createWaveShaper(); const kv = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; kv[i] = Math.tanh(x * 3.2); } this.serak.curve = kv; this.serak.connect(this.bus); this.serak.connect(this.kirimG);
     this._petik = {}; this._lingkar(); this._musik();
   }
-  setOn(v) { this.on = v; if (this.ctx) this.utama.gain.setTargetAtTime(v ? 0.85 : 0, this.ctx.currentTime, 0.05); if (!v) try { speechSynthesis.cancel(); } catch (e) { /* tidak ada */ } }
+  setOn(v) { this.on = v; if (this.ctx) { this.utama.gain.setTargetAtTime(v ? 0.85 : 0, this.ctx.currentTime, 0.05); this.vokal.gain.setTargetAtTime(v ? 1 : 0, this.ctx.currentTime, 0.05); } if (!v) try { speechSynthesis.cancel(); } catch (e) { /* tidak ada */ } }
   setMusik(v) { this.musikOn = v; if (this.ctx) this.mus.gain.setTargetAtTime(v ? 0.60 : 0, this.ctx.currentTime, 0.15); }
 
   // ---------------------------------------------------------------- bahan dasar
@@ -45,18 +72,26 @@ export class Suara {
   }
   setGemuruh(k) { if (this.ctx) this.gemuruh.gain.setTargetAtTime(Math.min(1.4, k), this.ctx.currentTime, 0.12); }
   setAngin(k) { if (!this.ctx) return; const t = this.ctx.currentTime; this.angin.g.gain.setTargetAtTime(0.05 + k * 0.16, t, 0.4); this.angin.b.frequency.setTargetAtTime(300 + k * 500, t, 0.5); }
-  diam() { this.setIsi('kanan', 0); this.setIsi('kiri', 0); this.setGemuruh(0); }
+  diam() { this.setIsi('kanan', 0); this.setIsi('kiri', 0); this.setGemuruh(0); this.hentiRapal(); }
 
   // ---------------------------------------------------------------- ledakan berlapis: retak, dentum, badan, gemuruh, puing
   ledak(s = 1, jauh = 40) {
     if (!this.ctx) return; const tunda = Math.min(0.28, jauh / 340), v = Math.min(1.15, 0.45 + 0.4 * s) * (1 - Math.min(0.55, jauh / 260)), k = tunda;
+    if (this._ledakRekam(s, jauh, v, k)) return;
     this.desis(0.09, 3200, { vol: v * 0.9, tipe: 'highpass', kapan: k, ke: this.serak }); this.nada(120, 0.5, { vol: v * 1.0, kapan: k, geser: 0.24, ke: this.serak }); this.nada(56, 1.3 + s * 0.6, { vol: v, kapan: k + 0.015, geser: 0.42, gema: 0.25 }); this.desis(0.9 + s * 0.7, 2400, { vol: v * 0.85, tipe: 'lowpass', q: 0.6, kapan: k, f2: 90, ke: this.serak }); this.desis(2.2 + s, 380, { vol: v * 0.8, tipe: 'lowpass', q: 0.4, kapan: k + 0.05, f2: 45, coklat: true, gema: 0.8 });
     for (let i = 0; i < 5 + s * 4; i++) this.desis(rnd(0.05, 0.16), rnd(500, 2600), { vol: v * rnd(0.05, 0.16), q: 3, kapan: k + rnd(0.35, 1.7), gema: 0.3 }); this._redamMusik(0.35, 0.9);
   }
+  // Rekaman memberi tekstur, suara buatan memberi hentakan di awal dan bas yang konsisten. Makin jauh makin redup, makin besar makin rendah dan panjang.
+  _ledakRekam(s, jauh, v, k) {
+    const redup = jauh > 25 ? Math.max(900, 17000 * Math.exp(-(jauh - 25) / 55)) : 0; if (!this.putar('ledak', { vol: v * 0.95, laju: 1.16 - 0.15 * Math.min(2, s), kapan: k, lama: 1.2 + s * 1.7, redup, ...REKAMAN.ledak })) return false;
+    if (s > 1.1) this.putar('ledak', { vol: v * 0.7, laju: 0.62, kapan: k + 0.03, lama: 2.4 + s, redup: 1500, gema: 0.5, maks: REKAMAN.ledak.maks });
+    this.desis(0.07, 3200, { vol: v * 0.5, tipe: 'highpass', kapan: k, ke: this.serak }); this.nada(120, 0.4, { vol: v * 0.6, kapan: k, geser: 0.24, ke: this.serak }); this.nada(54, 1.2 + s * 0.6, { vol: v * 0.85, kapan: k + 0.01, geser: 0.42, gema: 0.2 }); if (s > 0.8) this.desis(1.8 + s, 300, { vol: v * 0.5, tipe: 'lowpass', q: 0.4, kapan: k + 0.1, f2: 45, coklat: true, gema: 0.6 }); this._redamMusik(0.35, 0.9); return true;
+  }
+  _redamEfek(k, lama) { const g = this.bus.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(k, t, 0.03); g.setTargetAtTime(1, t + lama, 0.18); }
   _redamMusik(k, lama) { const g = this.redam.gain, t = this.ctx.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(k, t, 0.02); g.setTargetAtTime(1, t + lama * 0.5, lama * 0.5); }
 
   main(nama, p = {}) {
-    if (!this.ctx) return; const t = this.ctx.currentTime, jeda = { hantam: 0.05, pecah: 0.07, runtuh: 0.25, klik: 0.03, percik: 0.04 }[nama] ?? 0.01; if ((this.batas[nama] || 0) > t) return; this.batas[nama] = t + jeda; const v = p.vol ?? 1, K = KERAS[nama] || 1, B = (l, f, o = {}) => this.desis(l, f, { ...o, vol: (o.vol ?? 0.4) * K }), N = (f, l, o = {}) => this.nada(f, l, { ...o, vol: (o.vol ?? 0.3) * K });
+    if (!this.ctx) return; const t = this.ctx.currentTime, jeda = { hantam: 0.05, pecah: 0.07, runtuh: 0.25, klik: 0.03, percik: 0.04 }[nama] ?? 0.01; if ((this.batas[nama] || 0) > t) return; this.batas[nama] = t + jeda; const v = p.vol ?? 1, R = nama === 'ledak' ? null : REKAMAN[nama], ada = R && this.putar(nama, { ...R, dari: p.puncak ? Math.max(0, 3.74 - p.puncak) : 0, vol: R.vol * v, laju: nama === 'hantam' ? 1.25 - 0.4 * v : 1 }), K = (KERAS[nama] || 1) * (ada ? R.lapis : 1), B = (l, f, o = {}) => this.desis(l, f, { ...o, vol: (o.vol ?? 0.4) * K }), N = (f, l, o = {}) => this.nada(f, l, { ...o, vol: (o.vol ?? 0.3) * K });
     switch (nama) {
       case 'klik': N(620, 0.07, { tipe: 'triangle', vol: 0.16, geser: 1.4 }); B(0.03, 4000, { vol: 0.08 }); break;
       case 'hantam': N(rnd(60, 95), 0.3, { vol: 0.5 * v, geser: 0.5 }); B(0.28, rnd(300, 900), { vol: 0.42 * v, tipe: 'lowpass', gema: 0.15 }); B(0.05, 2400, { vol: 0.12 * v }); break;
@@ -97,9 +132,16 @@ export class Suara {
     }
   }
 
-  // ---------------------------------------------------------------- pengucap nama jurus (suara bawaan browser)
-  ucap(teks) {
-    if (!this.ucapOn || !this.on || !window.speechSynthesis) return; try { const S = speechSynthesis; if (!this._v) { const v = S.getVoices(); this._v = v.find(x => /^id/i.test(x.lang)) || v.find(x => /^ms/i.test(x.lang)) || null; } S.cancel(); const u = new SpeechSynthesisUtterance(teks); if (this._v) u.voice = this._v; u.lang = 'id-ID'; u.rate = 0.92; u.pitch = 0.55; u.volume = 1; S.speak(u); if (this.ctx) this._redamMusik(0.45, 1.4); } catch (e) { /* suara ucapan tidak tersedia */ }
+  // ---------------------------------------------------------------- seruan jurus
+  // rapal = bagian awal yang diucapkan selagi tenaga diisi; berhenti sendiri begitu nama jurusnya diserukan atau tangannya dibuka
+  ucap(kunci, rapal = false) {
+    if (!this.ucapOn || !this.on) return; this.hentiUcap(0.025); const b = this.seru[kunci], C = this.ctx; if (!b || !C) return this._ucapBrowser(kunci);
+    const s = C.createBufferSource(), g = C.createGain(), x = C.createGain(), a = { s, g, rapal }; s.buffer = b; g.gain.value = rapal ? 0.9 : 1.15; x.gain.value = rapal ? 0.22 : 0.42; s.connect(g).connect(this.vokal); g.connect(x).connect(this.gema); s.onended = () => { if (this._ucapan === a) this._ucapan = null; }; s.start(); this._ucapan = a; this._redamMusik(rapal ? 0.6 : 0.35, b.duration + 0.3); if (!rapal) this._redamEfek(b.duration > 1 ? 0.4 : 0.6, b.duration * 0.9);
+  }
+  hentiUcap(w = 0.06) { const a = this._ucapan; if (!a) return; this._ucapan = null; this._padam(a, w); }
+  hentiRapal() { if (this._ucapan?.rapal) this.hentiUcap(0.07); }
+  _ucapBrowser(kunci) {   // cadangan kalau rekaman tidak termuat
+    if (!window.speechSynthesis || !this.teksSeru[kunci]) return; try { const S = speechSynthesis; if (!this._v) this._v = S.getVoices().find(x => /^ja/i.test(x.lang)) || null; S.cancel(); const u = new SpeechSynthesisUtterance(this.teksSeru[kunci]); if (this._v) u.voice = this._v; u.lang = 'ja-JP'; u.rate = 0.95; u.pitch = 0.6; S.speak(u); if (this.ctx) this._redamMusik(0.45, 1.4); } catch (e) { /* suara ucapan tidak tersedia */ }
   }
 
   // ---------------------------------------------------------------- musik: lapisan bertambah saat aksi memanas

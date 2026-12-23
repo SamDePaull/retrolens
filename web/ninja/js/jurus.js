@@ -8,12 +8,12 @@ export const SEGEL = [
   { id: 'tanduk', nama: 'Tanduk', cara: 'Telunjuk dan kelingking' }, { id: 'silang', nama: 'Simpul', cara: 'Telunjuk dan jari tengah disilangkan' }, { id: 'jentik', nama: 'Tetes', cara: 'Ujung jempol bertemu telunjuk' },
 ];
 export const JURUS = [
-  { id: 'api', nama: 'Lidah Bara', arti: 'semburan api mengikuti arah tanganmu', urut: ['telunjuk', 'dua'], warna: '#ff8a3a', dasar: 62, desis: 0.9 },
-  { id: 'petir', nama: 'Palu Petir', arti: 'langit menghantam lalu merambat', urut: ['dua', 'telunjuk'], warna: '#ffd83a', dasar: 96, desis: 1 },
-  { id: 'angin', nama: 'Sabit Angin', arti: 'satu tebasan membelah semuanya', urut: ['tanduk', 'dua'], warna: '#5fd8b4', dasar: 120, desis: 0.8 },
-  { id: 'air', nama: 'Ombak Mengamuk', arti: 'laut datang ke padang rumput', urut: ['jentik', 'silang', 'dua'], warna: '#4db4ee', dasar: 54, desis: 0.7 },
-  { id: 'tanah', nama: 'Tinju Bumi', arti: 'bumi mengepalkan tangannya', urut: ['kepal', 'tanduk', 'kepal'], warna: '#d99a58', dasar: 40, desis: 0.3 },
-  { id: 'bayangan', nama: 'Kembar Bayangan', arti: 'mereka menirukan jurusmu berikutnya', urut: ['silang', 'kepal', 'silang'], warna: '#a48cf0', dasar: 74, desis: 0.4 },
+  { id: 'api', nama: 'Lidah Bara', kanji: '紅蓮の舌', baca: 'Guren no Shita', urut: ['telunjuk', 'dua'], warna: '#ff8a3a', dasar: 62, desis: 0.9 },
+  { id: 'petir', nama: 'Palu Petir', kanji: '雷槌', baca: 'Raitsui', urut: ['dua', 'telunjuk'], warna: '#ffd83a', dasar: 96, desis: 1 },
+  { id: 'angin', nama: 'Sabit Angin', kanji: '烈風鎌', baca: 'Reppūgama', urut: ['tanduk', 'dua'], warna: '#5fd8b4', dasar: 120, desis: 0.8 },
+  { id: 'air', nama: 'Ombak Mengamuk', kanji: '怒濤大波', baca: 'Dotō Ōnami', urut: ['jentik', 'silang', 'dua'], warna: '#4db4ee', dasar: 54, desis: 0.7 },
+  { id: 'tanah', nama: 'Tinju Bumi', kanji: '大地の拳', baca: 'Daichi no Kobushi', urut: ['kepal', 'tanduk', 'kepal'], warna: '#d99a58', dasar: 40, desis: 0.3 },
+  { id: 'bayangan', nama: 'Kembar Bayangan', kanji: '双影陣', baca: 'Sōeijin', urut: ['silang', 'kepal', 'silang'], warna: '#a48cf0', dasar: 74, desis: 0.4 },
 ];
 const NS = Object.fromEntries(SEGEL.map((s, i) => [s.id, i])), MIRIP = { silang: 'dua', dua: 'silang' }, KERTAS = '#f3ead6', MERAH = '#d8432b', $ = id => document.getElementById(id);
 
@@ -79,7 +79,7 @@ export class Ninja extends Kendali {
   _lepas(h) {
     const s = this.siap; if (!s) return; const j = s.j, T = this.sasaran(h), asal = h.telapak.clone(), sebab = { n: 0, id: j.id }; this.hitungan[j.id] = (this.hitungan[j.id] || 0) + 1; this.dipakai.add(j.id); if (j.id !== 'bayangan' && this.kembar.length) this.bareng++; h.segelLepas = h.segel || 'telapak'; h.segel = null; h.vUlur = 7; h.tunda = 0.3; h.model.u.uKilap.value = 1; this.lalu.kanan = this.lalu.kiri = null; this.kosong(); h.isi = s.isi;
     this.G._tP = 0.01;   // petunjuk 'siap' langsung hilang begitu dilepas
-    this.S.ucap(j.nama); this.G.spanduk(j.nama, s.cepat ? 'segel kilat, tenaga penuh' : j.arti, j.warna); if (s.cepat) this.G.skor += 150; this.m.fovDorong = 7; this.m.getar(0.3); this['_' + j.id]({ asal, T, isi: s.isi, sebab, h, kali: 1 });
+    this.S.ucap(j.id); this.G.spanduk(j, `${j.baca} · ${s.cepat ? 'segel kilat, tenaga penuh' : j.nama}`, j.warna); if (s.cepat) this.G.skor += 150; this.m.fovDorong = 7; this.m.getar(0.3); this['_' + j.id]({ asal, T, isi: s.isi, sebab, h, kali: 1 });
     if (j.id !== 'bayangan') this.kembar.forEach((k, i) => { if (k.pergi) return; this.tambahAktif({ langkah: (dt, t) => { if (t < 0.22 + i * 0.17) return; if (k.pergi || !this.boleh) return false; const B = this.K.bangunan.filter(b => !b.runtuh && !b.lindungi && b !== T.b).sort((a, b) => Math.hypot(a.x - k.o.position.x * 3, a.z - T.p.z) - Math.hypot(b.x - k.o.position.x * 3, b.z - T.p.z)); const b = B[i % Math.max(1, Math.min(B.length, this.kembar.length))], a = k.o.position.clone().add(V(0, 1.5, -0.6)); k.tinju = 1; const p = b ? V(b.pusat.x, Math.min(b.pusat.y, tinggi(b.x, b.z) + b.tinggi * 0.4), b.pusat.z + b.jari * 0.35) : V(T.p.x + (i - 1) * 9, T.p.y, T.p.z); const ar = V().subVectors(p, a).normalize(); k.o.rotation.y = Math.atan2(-ar.x, -ar.z); this['_' + j.id]({ asal: a, T: { b, p, arah: ar }, isi: s.isi * 0.55, sebab, h: null, kali: 0.62 }); return false; } }); });
   }
 

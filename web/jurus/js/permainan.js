@@ -24,8 +24,8 @@ export class Permainan {
   catat() { try { localStorage.setItem('jurus-' + this.game.id, JSON.stringify({ bintang: this.simpan.bintang, rekor: this.simpan.rekor, atur: this.simpan.atur })); } catch (e) { /* abaikan */ } }
 
   async mulai() {
-    const g = this.game, A = this.simpan.atur; await Mesin.siapkan(); this.mesin = new Mesin($('kanvas'), g.tema, A.mutu); this.suara = new Suara(g.id === 'ninja' ? 'ninja' : 'kosmik'); this.suara.on = A.suara; this.suara.musikOn = A.musik; this.suara.ucapOn = A.ucap; this.pelacak = new Pelacak();
-    this.pemain = new Pemain(this.mesin, { gaya: g.gaya, warna: { ...g.warna, kulit: KULIT[A.kulit][0] }, alias: g.alias, aktif: g.segel }); this.mesin.pandang = A.pandang; this.mesin._campur = A.pandang === 2 ? 1 : 0; this.kendali = g.buat(this); this._kotaSaat(); this._masukan(); this.mesin.tiap.push((dt, dtN) => this._langkah(dt, dtN)); this.mesin.langkah(1 / 60); this.mesin.gambar(); await this._hangatkan(); this.keMenu(); this.mesin.langkah(1 / 60); this.mesin.gambar(); this.mesin.mulai(); document.body.classList.add('siap');
+    const g = this.game, A = this.simpan.atur; await Mesin.siapkan(); this.mesin = new Mesin($('kanvas'), g.tema, A.mutu); this.suara = new Suara(g.id === 'ninja' ? 'ninja' : 'kosmik', g.suara); this.suara.on = A.suara; this.suara.musikOn = A.musik; this.suara.ucapOn = A.ucap; this.pelacak = new Pelacak();
+    this.pemain = new Pemain(this.mesin, { gaya: g.gaya, warna: { ...g.warna, kulit: KULIT[A.kulit][0] }, alias: g.alias, aktif: g.segel }); this.mesin.pandang = A.pandang; this.mesin._campur = A.pandang === 2 ? 1 : 0; this.kendali = g.buat(this); this._kotaSaat(); this._masukan(); this.mesin.tiap.push((dt, dtN) => this._langkah(dt, dtN)); this.mesin.langkah(1 / 60); this.mesin.gambar(); const gs = getComputedStyle($('spanduk').children[0]); for (const [f, t] of [[`${gs.fontWeight} 40px ${gs.fontFamily}`, g.huruf], ['700 20px "M PLUS 1p"', 'ōū']]) document.fonts?.load(f, t).catch(() => { /* memakai huruf bawaan */ }); await this._hangatkan(); this.keMenu(); this.mesin.langkah(1 / 60); this.mesin.gambar(); this.mesin.mulai(); document.body.classList.add('siap');
   }
 
   // Semua jurus dijalankan sekali di balik layar muat, supaya shadernya sudah siap dan jurus pertama pemain tidak tersendat.
@@ -47,7 +47,7 @@ export class Permainan {
       <div id="bidikan" aria-hidden="true"><div class="bidik kanan"><svg viewBox="0 0 64 64"><circle class="alas" cx="32" cy="32" r="22"/><circle class="isi" cx="32" cy="32" r="22" pathLength="100"/><circle class="titik" cx="32" cy="32" r="2.4"/></svg></div><div class="bidik kiri"><svg viewBox="0 0 64 64"><circle class="alas" cx="32" cy="32" r="22"/><circle class="isi" cx="32" cy="32" r="22" pathLength="100"/><circle class="titik" cx="32" cy="32" r="2.4"/></svg></div>
         <div id="kunci"><i></i><i></i><i></i><i></i><b></b><span><em></em></span></div></div>
       <div id="apung" aria-hidden="true"></div>
-      <div id="spanduk" aria-live="polite"><strong></strong><span></span></div>
+      <div id="spanduk" aria-live="polite"><strong lang="ja"></strong><span></span></div>
       <header id="hud"><div class="kiri"><p id="tujuan"></p><p id="subtujuan"></p></div><div class="tengah"><span id="waktu"></span></div><div class="kanan"><span id="skor">0</span><span id="kombo"></span></div></header>
       <nav id="alat"><button id="a-jeda" title="Jeda (Esc)" aria-label="Jeda">${ikon('jeda')}</button><button id="a-pandang" title="Ganti sudut pandang (V)" aria-label="Ganti sudut pandang">${ikon('mata')}</button><button id="a-suara" title="Suara (M)" aria-label="Suara">${ikon('suara')}</button><button id="a-penuh" title="Layar penuh (F)" aria-label="Layar penuh">${ikon('penuh')}</button></nav>
       <div id="bilah" role="toolbar" aria-label="Jurus"></div><p id="petunjuk" aria-live="polite"></p>
@@ -138,7 +138,8 @@ export class Permainan {
     if (this.permainanMode === 'bebas') this.antreTumbuh.push({ b, t: 8 });
   }
   apungkan(teks, p, kelas = '') { const e = document.createElement('b'); e.textContent = teks; e.className = kelas; $('apung').append(e); this.apung.push({ e, p: p.clone(), t: 0 }); if (this.apung.length > 10) this.apung.shift().e.remove(); }
-  spanduk(nama, sub, warna) { const s = $('spanduk'); s.classList.remove('main'); s.style.setProperty('--w', warna); s.children[0].textContent = nama; s.children[1].textContent = sub || ''; void s.offsetWidth; s.classList.add('main'); }
+  // j = jurus: serunya ditulis besar dengan huruf Jepang, cara bacanya di bawah
+  spanduk(j, sub, warna) { const s = $('spanduk'); s.classList.remove('main'); s.style.setProperty('--w', warna); s.children[0].textContent = j.kanji; s.style.setProperty('--n', j.kanji.length); s.children[1].textContent = sub || ''; void s.offsetWidth; s.classList.add('main'); }
   petunjuk(t, lama = 3) { const p = $('petunjuk'); p.textContent = t; p.classList.add('ada'); this._tP = lama; }
   bilah(isi) { const b = $('bilah'); if (this._bilah !== isi.join('')) { this._bilah = isi.join(''); b.innerHTML = this._bilah; } }
 

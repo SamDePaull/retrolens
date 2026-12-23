@@ -1,5 +1,5 @@
 /* Kertas, tinta, dan cap merah. Latar permainan terang, jadi tulisan memakai tinta di atas kertas. */
-:root{--tinta:#f5eedd;--gading:#1c2129;--aksen:#b2301b;--bintang:#c98512;--bahaya:#a81f0c;--tepi:rgba(28,33,41,.26);--kaca:rgba(245,238,221,.80);--kaca2:rgba(255,251,240,.96);--kaca3:rgba(245,238,221,.92);--tirai:rgba(243,235,215,.965);--bayang:rgba(245,238,221,.88);--bayang2:rgba(245,238,221,.95);--sudut:3px;--tajuk:"Reggae One","Hiragino Kaku Gothic StdN",Impact,sans-serif;--tebal:400;--badan:"Zen Kaku Gothic New","Hiragino Sans",system-ui,sans-serif;--sela:#f5eedd}
+:root{--tinta:#f5eedd;--gading:#1c2129;--aksen:#b2301b;--bintang:#c98512;--bahaya:#a81f0c;--tepi:rgba(28,33,41,.26);--kaca:rgba(245,238,221,.80);--kaca2:rgba(255,251,240,.96);--kaca3:rgba(245,238,221,.92);--tirai:rgba(243,235,215,.965);--bayang:rgba(245,238,221,.88);--bayang2:rgba(245,238,221,.95);--sudut:3px;--tajuk:"Reggae One","Hiragino Kaku Gothic StdN",Impact,sans-serif;--tebal:400;--badan:"Zen Kaku Gothic New","M PLUS 1p","Hiragino Sans",system-ui,sans-serif;--sela:#f5eedd}
 html,body{background:#cfe3df}
 h1,h2{letter-spacing:.01em}
 #menu{background:linear-gradient(90deg,rgba(245,238,221,.93),rgba(245,238,221,.70) 34%,transparent 62%)}
@@ -32,7 +32,7 @@ h1,h2{letter-spacing:.01em}
 
 /* nama jurus: sapuan kuas tinta dengan garis warna unsur */
 #spanduk{top:max(11.5%,84px)}
-#spanduk strong{display:inline-block;font-size:clamp(30px,7.2vmin,76px);color:#fffaf0;text-shadow:none;letter-spacing:.03em;padding:.14em .72em .20em .62em;background:#1c2129;clip-path:polygon(1.5% 16%,9% 5%,24% 9%,45% 2%,68% 7%,88% 1%,99% 12%,97.5% 38%,100% 60%,96% 88%,78% 94%,58% 90%,38% 99%,17% 92%,4% 97%,0 70%,2.2% 44%)}
+#spanduk strong{display:inline-block;font-size:clamp(32px,10vmin,104px);color:#fffaf0;text-shadow:none;letter-spacing:.03em;padding:.14em .72em .20em .62em;background:#1c2129;clip-path:polygon(1.5% 16%,9% 5%,24% 9%,45% 2%,68% 7%,88% 1%,99% 12%,97.5% 38%,100% 60%,96% 88%,78% 94%,58% 90%,38% 99%,17% 92%,4% 97%,0 70%,2.2% 44%)}
 #spanduk span{display:table;margin:-.5em auto 0;position:relative;color:#1c2129;text-shadow:none;background:var(--w);padding:5px 18px 6px}
 
 /* segel di bawah */
@@ -71,4 +71,4 @@ body[data-keadaan=main] #rangkai.ada{opacity:1;visibility:visible}
   #menu{background:linear-gradient(0deg,rgba(245,238,221,.96) 46%,rgba(245,238,221,.75) 64%,transparent)}
 }
 @media(max-height:520px){#gulungan{top:67px;bottom:auto;left:10px;right:auto;width:176px;grid-template-columns:1fr;gap:2px}#gulungan li{grid-template-columns:minmax(0,1fr) auto;padding:1px 6px 1px 8px}#gulungan b{font-size:12px}#gulungan i{width:18px;height:21px}#gulungan svg{height:20px}#hud .kiri{max-width:46vw}#rangkai{bottom:84px}#rangkai i{width:32px;height:38px}#rangkai svg{height:30px}#rangkai b{font-size:17px;padding:7px 10px}#petunjuk{bottom:132px}}
-@media(max-width:760px) and (min-height:521px){#spanduk{top:150px}#spanduk strong{font-size:clamp(22px,6.7vw,36px);padding-bottom:.36em}#spanduk span{margin-top:-3px}}
+@media(max-width:760px) and (min-height:521px){#spanduk{top:150px}#spanduk strong{font-size:min(clamp(26px,11vw,52px),calc((100vw - 170px)/var(--n,4)));padding-bottom:.36em}#spanduk span{margin-top:-3px}}

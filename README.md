@@ -315,21 +315,21 @@ Jadi robot raksasa yang meniru gerak badanmu lewat kamera. Lindungi kota dari ro
 Pertama kali butuh internet untuk mengunduh three.js, Rapier & MediaPipe; kamera tetap diproses di komputer sendiri.
 
 ### TANGAN KOSMIK (game pendekar penyihir 3D, versi web)
-Berdiri di padang rumput senja, bentuk segel dengan jari di depan kamera, isi tenaganya, lalu dorong tangan untuk meruntuhkan pagoda, menara, benteng, dan pulau melayang. Bangunan pecah per potongan dengan fisika 3D (three.js + Rapier). Mode TANTANGAN (latihan + 8 babak dengan waktu dan bintang) dan BEBAS (bangunan tumbuh lagi). Sudut pandang bisa dari mata atau dari belakang bahu. Musik dan ledakan dibuat langsung di browser.
+Berdiri di padang rumput senja, bentuk segel dengan jari di depan kamera, isi tenaganya, lalu dorong tangan untuk meruntuhkan pagoda, menara, benteng, dan pulau melayang. Bangunan pecah per potongan dengan fisika 3D (three.js + Rapier). Mode TANTANGAN (latihan + 8 babak dengan waktu dan bintang) dan BEBAS (bangunan tumbuh lagi). Sudut pandang bisa dari mata atau dari belakang bahu. Tiap jurus diserukan dalam bahasa Jepang dengan kanji besar di layar, dan efeknya memakai rekaman yang ditumpuk dengan suara buatan browser (rekaman dan seruan: `web/jurus/suara/`, `web/kosmik/suara/`, `web/ninja/suara/`, dibuat dengan ElevenLabs).
 
 ```bash
 ./retrolens.sh web kosmik   # atau ./retrolens.sh web lalu pilih 4; alamatnya http://localhost:8765/web/kosmik/
 ```
 
-| Segel | Jurus |
-|---|---|
-| Telapak terbuka | **Tabir Sunyi**: puing melayang ke depanmu, dorong untuk melempar semuanya |
-| Telunjuk + jari tengah renggang (V) | **Pusaran Jurang**: lubang tarikan yang mencabuti bangunan, lalu meledak |
-| Telunjuk saja | **Ledak Fajar**: cahaya padat yang meledak di sasaran, paling cepat |
-| Ujung jempol bertemu telunjuk | **Tombak Gerhana**: jentikkan, apa pun di garis lurus lenyap |
-| Telunjuk + jari tengah disilangkan | **Wilayah Hujan Bintang**: langit berganti, bintang jatuh mengikuti bidikan |
+| Segel | Jurus | Seruan |
+|---|---|---|
+| Telapak terbuka | **Tabir Sunyi**: puing melayang ke depanmu, dorong untuk melempar semuanya | 静寂の幕, Seijaku no Maku |
+| Telunjuk + jari tengah renggang (V) | **Pusaran Jurang**: lubang tarikan yang mencabuti bangunan, lalu meledak | 術式順転「蒼」, Jutsushiki Junten: Ao |
+| Telunjuk saja | **Ledak Fajar**: cahaya padat yang meledak di sasaran, paling cepat | 術式反転「赫」, Jutsushiki Hanten: Aka |
+| Ujung jempol bertemu telunjuk | **Tombak Gerhana**: jentikkan, apa pun di garis lurus lenyap | 虚式「茈」, Kyoshiki: Murasaki |
+| Telunjuk + jari tengah disilangkan | **Wilayah Hujan Bintang**: langit berganti, bintang jatuh mengikuti bidikan | 領域展開「無量空処」, Ryōiki Tenkai: Muryōkūsho |
 
-Tahan segel sampai lingkaran bidik penuh, lalu **dorong tangan ke arah kamera** atau **buka telapak dengan cepat**. Pusaran di satu tangan dan Ledak Fajar di tangan lain, dekatkan = Tombak Gerhana yang lebih besar. Tanpa kamera: arahkan dengan tetikus, tahan `1` sampai `5`, lepas untuk menembak. `V` sudut pandang, `M` suara, `F` layar penuh, `R` ulang, `Esc` jeda. Kalau laptop terasa berat, pilih grafis Sedang atau Hemat di Pengaturan. Mesin bersama untuk game jurus ada di `web/jurus/`.
+Tahan segel sampai lingkaran bidik penuh, lalu **dorong tangan ke arah kamera** atau **buka telapak dengan cepat**. Pusaran di satu tangan dan Ledak Fajar di tangan lain, dekatkan = Tombak Gerhana yang lebih besar. Tanpa kamera: arahkan dengan tetikus, tahan `1` sampai `5`, lepas untuk menembak. `V` sudut pandang, `M` suara, `F` layar penuh, `R` ulang, `Esc` jeda. Kalau laptop terasa berat, pilih grafis Sedang atau Hemat di Pengaturan. Mesin bersama untuk game jurus ada di `web/jurus/`. Seruan selain Tabir Sunyi berasal dari *Jujutsu Kaisen* karya Gege Akutami; ini game buatan penggemar, tidak resmi dan tidak terkait dengan pemegang haknya.
 
 ### ENAM SEGEL (game pendekar ninja 3D, versi web)
 Padang rumput pagi, tangan berbalut kain, dan enam segel. Rangkai dua atau tiga segel di depan kamera, lalu buka telapak ke arah sasaran. Urutan yang berbeda memanggil jurus yang berbeda. Mode TANTANGAN (latihan + 8 babak) dan BEBAS, sudut pandang dari mata atau dari belakang bahu.
@@ -347,14 +347,14 @@ Padang rumput pagi, tangan berbalut kain, dan enam segel. Rangkai dua atau tiga 
 | `5` | Simpul | Telunjuk + jari tengah disilangkan |
 | `6` | Tetes | Ujung jempol bertemu telunjuk |
 
-| Urutan | Jurus |
-|---|---|
-| Jarum, Bilah (`2 3`) | **Lidah Bara**: semburan api mengikuti arah tangan, bisa disapukan |
-| Bilah, Jarum (`3 2`) | **Palu Petir**: langit menghantam sasaran lalu merambat ke bangunan terdekat |
-| Tanduk, Bilah (`4 3`) | **Sabit Angin**: bangunan terpotong, bagian atasnya meluncur jatuh |
-| Tetes, Simpul, Bilah (`6 5 3`) | **Ombak Mengamuk**: ombak setinggi rumah menyapu padang |
-| Batu, Tanduk, Batu (`1 4 1`) | **Tinju Bumi**: tinju batu raksasa dari bawah tanah |
-| Simpul, Batu, Simpul (`5 1 5`) | **Kembar Bayangan**: kembaranmu menirukan jurus berikutnya selama 14 detik |
+| Urutan | Jurus | Seruan |
+|---|---|---|
+| Jarum, Bilah (`2 3`) | **Lidah Bara**: semburan api mengikuti arah tangan, bisa disapukan | 紅蓮の舌, Guren no Shita |
+| Bilah, Jarum (`3 2`) | **Palu Petir**: langit menghantam sasaran lalu merambat ke bangunan terdekat | 雷槌, Raitsui |
+| Tanduk, Bilah (`4 3`) | **Sabit Angin**: bangunan terpotong, bagian atasnya meluncur jatuh | 烈風鎌, Reppūgama |
+| Tetes, Simpul, Bilah (`6 5 3`) | **Ombak Mengamuk**: ombak setinggi rumah menyapu padang | 怒濤大波, Dotō Ōnami |
+| Batu, Tanduk, Batu (`1 4 1`) | **Tinju Bumi**: tinju batu raksasa dari bawah tanah | 大地の拳, Daichi no Kobushi |
+| Simpul, Batu, Simpul (`5 1 5`) | **Kembar Bayangan**: kembaranmu menirukan jurus berikutnya selama 14 detik | 双影陣, Sōeijin |
 
 Rangkaian yang cepat langsung bertenaga penuh. Tanpa kamera: tekan angka sesuai urutan lalu klik sasaran, `X` membatalkan. Tombol lain sama dengan TANGAN KOSMIK.
 
