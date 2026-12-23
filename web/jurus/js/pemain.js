@@ -6,7 +6,7 @@ import { POSE, titikPose, campurPose, putar, kenali, pegas } from './pose.js';
 import { tinggi } from './dunia.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), jepit = (x, a, b) => Math.min(b, Math.max(a, x)), halus = (a, b, x) => { const t = jepit((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const SERONG = 0.62, GESER = 2.2, DIAM = { telapak: 0.5, mekar: 0.3 };   // SERONG: geser paling banyak sekian kali gerak majunya, lebih dari itu bukan dorongan; GESER: batas gerak menyamping (panjang telapak per detik); DIAM: detik tangan harus tenang sebelum telapak dianggap segel
+const SERONG = 0.62, GESER = 2.2, DIAM = { telapak: 1.0, mekar: 0.3 };   // SERONG: geser paling banyak sekian kali gerak majunya, lebih dari itu bukan dorongan; GESER: batas gerak menyamping (panjang telapak per detik); DIAM: detik tangan harus tenang sebelum telapak dianggap segel
 // Besar telapak di layar setelah pemendekan akibat pergelangan miring dikembalikan memakai bentuk 3D-nya. Dipakai berdampingan dengan ukuran biasa:
 // dorongan sungguhan membesarkan keduanya, sedangkan putaran tangan atau salah taksir hanya membesarkan salah satunya
 const TELAPAK = [0, 1, 5, 9, 13, 17], sebar = f => { let t = 0; for (let a = 0; a < 3; a++) { let m = 0; for (const i of TELAPAK) m += f(i, a); m /= 6; for (const i of TELAPAK) t += (f(i, a) - m) ** 2; } return Math.sqrt(t); };
@@ -14,6 +14,10 @@ const besar3D = (L, W, A) => sebar((i, a) => a === 0 ? L[i].x * A : a === 1 ? L[
 // Titik tengah bidikan mengikuti tempat tangan berhenti sesudah diangkat, bukan tengah gambar kamera: tangan kanan yang diangkat wajar berada di kanan badan.
 // RENDAH: telapak di bawah garis ini dianggap sedang diturunkan (batas masuk, batas keluar); NOL: titik tengah paling jauh sekian dari tepi gambar
 const RENDAH = [0.86, 0.80], NOL = 0.25;
+// Telapak terbuka = tangan untuk menoleh, bentuk segel = tangan untuk jurus; keduanya tidak pernah aktif bersamaan. LIHAT: geseran (satuan lebar layar) sebelum pandangan mulai berputar
+// TENANG: laju rata-rata (panjang telapak per detik) yang masih dianggap berhenti; tangan manusia tidak pernah benar-benar diam, jadi yang dibaca arah geraknya selama 0,3 detik, bukan getaran sesaat
+const TENANG = 1.6, arus = J => { const n = J.length; if (n < 3 || J[n - 1][0] - J[0][0] < 0.09) return null; let t = 0, x = 0, y = 0; for (const j of J) { t += j[0] / n; x += j[1] / n; y += j[2] / n; } let a = 0, b = 0, c = 0; for (const j of J) { const d = j[0] - t; a += d * d; b += d * (j[1] - x); c += d * (j[2] - y); } return [b / a, c / a]; };
+export const LIHAT = 0.12, segelBentuk = s => !!s && s !== 'telapak' && s !== 'mekar';
 const SKALA = 1.28, DALAM = 0.66, PINGGANG = 0.88, LEHER = 1.50, SANTAI = { kanan: titikPose(POSE.santai), kiri: titikPose(POSE.santai).map(p => [-p[0], p[1], p[2]]) };
 
 export class Pemain {
@@ -25,23 +29,23 @@ export class Pemain {
     this.logo = logo && new THREE.CanvasTexture(logo); if (this.logo) this.logo.anisotropy = 8;
     this.tangan = {}; for (const sisi of ['kanan', 'kiri']) {
       const model = new Tangan3D(gaya, warna, sisi, this.logo); mesin.scene.add(model.grup); const lampu = new THREE.PointLight('#fff', 0, 5, 1.8); mesin.scene.add(lampu);
-      this.tangan[sisi] = { sisi, model, lampu, hadir: 0, ada: false, hilang: 9, px: sisi === 'kanan' ? 0.72 : 0.28, py: 1.2, ukuran: 0.2, segel: null, kandidat: null, tKand: 0, sejak: 0, lepas: false, tunda: 0, bidik: { x: 0.5, y: 0.42 }, ulur: 0, vUlur: 0, isi: 0, warna: new THREE.Color(warna.cahaya), pose: campurPose(POSE.santai, POSE.santai, 0), titik: titikPose(POSE.santai), riwayat: [], ujung: V(), telapak: V(), rot: { yaw: 0, pitch: 0, roll: 0 }, hasil: null, goyang: Math.random() * 9, angkat: 0, laju: 0, tenang: 9, dorong: 0, ujL: V(), gr: {} };
+      this.tangan[sisi] = { sisi, model, lampu, hadir: 0, ada: false, hilang: 9, px: sisi === 'kanan' ? 0.72 : 0.28, py: 1.2, ukuran: 0.2, segel: null, kandidat: null, tKand: 0, sejak: 0, lepas: false, tunda: 0, bidik: { x: 0.5, y: 0.42 }, ulur: 0, vUlur: 0, isi: 0, warna: new THREE.Color(warna.cahaya), pose: campurPose(POSE.santai, POSE.santai, 0), titik: titikPose(POSE.santai), riwayat: [], ujung: V(), telapak: V(), rot: { yaw: 0, pitch: 0, roll: 0 }, hasil: null, goyang: Math.random() * 9, angkat: 0, laju: 0, tenang: 9, jk: 0, dorongK: 0, lihat: false, dorong: 0, ujL: V(), gr: {} };
     }
     this._badan(gaya, warna);
   }
   setWarna(k, v) { for (const h of Object.values(this.tangan)) h.model.u[k].value.set(v); if (k === 'uKulit' && this.matKulit) this.matKulit.color.set(v); }
   tampilkan(v) { this.sembunyi = !v; }
   // babak baru: segel peragaan menu atau babak sebelumnya tidak boleh terbawa
-  kosongkan() { this.tikus.tahan = null; for (const h of Object.values(this.tangan)) Object.assign(h, { segel: null, segelLepas: null, kandidat: null, tKand: 0, nKand: 0, sejak: 0, isi: 0, lepas: false, tumbuh: 1, acuan: 0, riwayat: [], hasil: null, tenang: 0, datang: true, tDatang: 0, tTenang: 0, siap: false }); }
+  kosongkan() { this.tikus.tahan = null; for (const h of Object.values(this.tangan)) Object.assign(h, { segel: null, segelLepas: null, kandidat: null, tKand: 0, nKand: 0, sejak: 0, isi: 0, lepas: false, tumbuh: 1, acuan: 0, riwayat: [], hasil: null, tenang: 0, datang: true, tDatang: 0, tTenang: 0, lihat: false, jk: 0, dorongK: 0 }); }
 
   // ------------------------------------------------------------------ masukan
   segelDari(m) { const s = this.alias[m] || m; return this.aktif.has(s) ? s : null; }
 
   dariKamera(daftar, dt) {
-    const ada = { kanan: null, kiri: null }; for (const d of daftar) ada[d.sisi] = d; const { kanan: ka, kiri: ki } = this.tangan, mekar = this.aktif.has('mekar') && ka.ada && ki.ada && ka.mentah === 'telapak' && ki.mentah === 'telapak' && Math.abs(ka.py - ki.py) < (ka.segel === 'mekar' ? 0.40 : 0.28);   // dua telapak terbuka sama tinggi = satu segel sendiri
+    const ada = { kanan: null, kiri: null }; for (const d of daftar) ada[d.sisi] = d; const { kanan: ka, kiri: ki } = this.tangan, mekar = this.aktif.has('mekar') && ka.ada && ki.ada && ka.mentah === 'telapak' && ki.mentah === 'telapak' && Math.abs(ka.py - ki.py) < (ka.segel === 'mekar' ? 0.40 : 0.28) && !(ka.dorongK + ki.dorongK);   // dua telapak terbuka sama tinggi = satu segel sendiri
     for (const sisi of ['kanan', 'kiri']) {
       const h = this.tangan[sisi], d = ada[sisi]; h.lepas = false; h.tunda = Math.max(0, h.tunda - dt); const boleh = () => h.segel && h.tunda <= 0 && (!this.izinLepas || this.izinLepas(h));
-      if (!d) { h.hilang += dt; h.ada = h.hilang < 0.35; if (h.hilang > 0.12 && h.sejak > 0.3 && h.tumbuh > 1.10 && boleh()) this._lepas(h); if (h.hilang > 0.45) { h.segel = null; h.kandidat = null; h.hasil = null; h.riwayat = []; h.bidik.x = pegas(h.pg ||= {}, 'bx', h.bidik.x, 0.5, 5, dt); h.bidik.y = pegas(h.pg, 'by', h.bidik.y, 0.45, 5, dt); } continue; }
+      if (!d) { h.lihat = false; h.dorongK = 0; h.hilang += dt; h.ada = h.hilang < 0.35; if (h.hilang > 0.12 && h.sejak > 0.3 && h.tumbuh > 1.10 && boleh()) this._lepas(h); if (h.hilang > 0.45) { h.segel = null; h.kandidat = null; h.hasil = null; h.riwayat = []; h.bidik.x = pegas(h.pg ||= {}, 'bx', h.bidik.x, 0.5, 5, dt); h.bidik.y = pegas(h.pg, 'by', h.bidik.y, 0.45, 5, dt); } continue; }
       const L = d.lm, A = d.aspek, baru = d.no !== h.noLalu; h.noLalu = d.no; const kembali = h.hilang > 0.45 || !h.gerak, lamaHilang = h.gerak ? h.hilang : 9; h.hilang = 0; h.ada = true;
       const jr = (a, b) => Math.hypot((L[a].x - L[b].x) * A, L[a].y - L[b].y), uk = Math.max(jr(0, 9), jr(5, 17) * 1.62, jr(0, 5)), uB = besar3D(L, d.dunia, A), cx = (L[0].x + L[5].x + L[9].x + L[13].x + L[17].x) / 5, cy = (L[0].y + L[5].y + L[9].y + L[13].y + L[17].y) / 5;
       if (kembali && !(lamaHilang < 1.2 && !h.datang && Math.hypot(cx - h.px, cy - h.py) < 0.10)) { h.datang = true; h.tDatang = 0; h.tTenang = 0; }
@@ -52,17 +56,22 @@ export class Pemain {
       if (!h.halus || h.hadir < 0.05 || h.halus.length !== 21) { h.halus = d.dunia.map(p => [...p]); h.vHalus = d.dunia.map(() => [0, 0, 0]); } else h.halus.forEach((p, i) => { for (let a = 0; a < 3; a++) p[a] = pegas(h.vHalus[i], a, p[a], d.dunia[i][a], w, dt); }); h.titik = h.halus;
       const k = h.hasil = kenali(d.dunia, h.hasil, L, A, this.cubitMudah), s = mekar && k.segel === 'telapak' ? 'mekar' : this.segelDari(k.segel); h.mentah = k.segel;
       // arah tangan: letak telapak + kemiringan jari, diukur dari titik tengah tangan itu sendiri
-      const gx = (L[9].x - L[0].x) * A / uk, gy = (L[9].y - L[0].y) / uk, r = cx + g.vx * maju + gx * 0.11, cepatT = Math.hypot(g.vx * A, g.vy) / uk; h.tegak = Math.abs(g.vy) > 0.55 && Math.abs(g.vy) > Math.abs(g.vx * A) * 0.9;
+      const gx = (L[9].x - L[0].x) * A / uk, gy = (L[9].y - L[0].y) / uk, r = cx + g.vx * maju + gx * 0.11, J = h.jejak ||= []; if (kembali) J.length = 0; if (baru) { J.push([this.t, cx, cy]); while (J.length > 3 && this.t - J[0][0] > 0.30) J.shift(); h.arus = arus(J); }
+      const [lx, ly] = h.arus || [9, 9], cepatT = Math.hypot(lx * A, ly) / uk; h.tegak = Math.abs(ly) > (h.dorongK ? 0.8 : 0.5) && Math.abs(ly) > Math.abs(lx * A) * 0.9; h.rh = kembali || h.rh === undefined ? cx + gx * 0.11 : pegas(pg, 'rh', h.rh, cx + gx * 0.11, 16 + 64 * jepit((Math.abs(cx + gx * 0.11 - h.rh) - 0.008) / 0.035, 0, 1), dt);   // getaran kecil diratakan, gerakan sungguhan langsung diikuti
       const rendah = cy > (h.rendah ? RENDAH[1] : RENDAH[0]); if (rendah !== !!h.rendah) { h.rendah = rendah; h.datang = true; h.tDatang = 0; h.tTenang = 0; }   // tangan diturunkan atau diangkat lagi tanpa keluar dari gambar
-      if (h.datang) { h.tDatang += dt; h.tTenang = cepatT < 1 && h.tDatang > 0.12 ? h.tTenang + dt : 0; h.nol = jepit(r, NOL, 1 - NOL); h.siap = false; if (rendah ? h.segel && (h.tTenang > 0.5 || h.tDatang > 1.2) : h.tTenang > 0.13 || h.tDatang > 0.9) h.datang = false; }   // selama tangan datang bidikan menunggu di tengah
-      const kanan = r > h.nol, lega = jepit(0.46 / (kanan ? 0.95 - h.nol : h.nol - 0.05), 1.55, 2.4); h.jauh = h.datang ? 0 : (r - h.nol) * lega; h.bidikMau = h.datang ? { x: 0.5, y: 0.45 } : { x: jepit(0.5 + h.jauh, 0.02, 0.98), y: jepit(0.40 + (cy + g.vy * maju - 0.56) * 1.45 + (gy + 0.95) * 0.20, 0.03, 0.93) }; if (!h.datang && Math.abs(h.bidikMau.x - 0.5) < 0.2) h.siap = true;
+      if (h.datang) { h.tDatang += dt; h.tTenang = cepatT < TENANG && h.tDatang > 0.12 ? h.tTenang + dt : 0; h.nol = jepit(r, NOL, 1 - NOL); if (rendah ? h.segel && (h.tTenang > 0.5 || h.tDatang > 1.2) : h.tTenang > 0.08 || h.tDatang > 0.7) h.datang = false; }   // selama tangan datang bidikan menunggu di tengah
+      const kanan = r > h.nol, lega = jepit(0.46 / (kanan ? 0.95 - h.nol : h.nol - 0.05), 1.55, 2.4); h.bidikMau = h.datang ? { x: 0.5, y: 0.45 } : { x: jepit(0.5 + (r - h.nol) * lega, 0.02, 0.98), y: jepit(0.40 + (cy + g.vy * maju - 0.56) * 1.45 + (gy + 0.95) * 0.20, 0.03, 0.93) };
+      // menoleh: titik tengahnya sendiri, dipasang setiap kali telapak terbuka berhenti sebentar (sesudah diangkat, atau sesudah melepas jurus)
+      if (h.datang || segelBentuk(h.segel)) { h.lihat = false; h.tLihat = h.tBuka = 0; } else if (!h.lihat) { h.tBuka = (h.tBuka || 0) + dt; h.tLihat = cepatT < TENANG ? (h.tLihat || 0) + dt : 0; h.nolK = jepit(h.rh, 0.17, 0.83); h.nolY = h.py; if ((h.tLihat > 0.06 || h.tBuka > 0.6) && Math.abs(h.rh - h.nolK) < 0.03) h.lihat = true; }
+      h.jk = h.lihat ? (h.rh - h.nolK) * jepit(0.40 / (h.rh > h.nolK ? 0.95 - h.nolK : h.nolK - 0.05), 1.55, 2.4) : 0; const batasK = h.segel === 'telapak' && h.isi >= 0.5 ? 0.25 : LIHAT; h.lebihK = Math.max(0, Math.abs(h.jk) - batasK); if (!h.lebihK) { h.nolY = h.py; if (h.lihat && h.tenang > 0.5) h.nolK += (jepit(h.rh, 0.17, 0.83) - h.nolK) * (1 - Math.exp(-dt * 2)); }
+      h.dorongK = h.lebihK && !h.tegak && Math.abs(h.py - h.nolY) < Math.abs(h.rh - h.nolK) * A * 1.2 ? Math.sign(h.jk) : 0;   // tangan yang lebih banyak naik atau turun bukan sedang menoleh
       const wb = h.segel ? 15 : 22; h.bidik.x = pegas(pg, 'bx', h.bidik.x, h.bidikMau.x, wb, dt); h.bidik.y = pegas(pg, 'by', h.bidik.y, h.bidikMau.y, wb, dt);
       // gerak sebenarnya dalam satuan panjang telapak: menyamping = letak / ukuran, maju = kebalikan ukuran. Dorongan ke kamera tidak terbaca sebagai geser, dan ayunan tidak terbaca sebagai dorongan
       if (baru) {
         const X = (cx - 0.5) * A / uk, Y = (cy - 0.5) / uk, R = h.riwayat; R.push([this.t, uk, X, Y, uB]); while (R.length > 2 && this.t - R[0][0] > 0.32) R.shift();
         let q = R[0]; for (const r of R) if (this.t - r[0] >= 0.11) q = r; const jq = Math.max(0.03, this.t - q[0]); h.laju = q === R[R.length - 1] ? 0 : Math.hypot(X - q[2], Y - q[3]) / jq; h.bergeser = h.laju > jepit(1.15 * (1 / q[1] - 1 / uk) / jq * SERONG, h.bergeser ? GESER * 0.72 : GESER, 4); if (h.bergeser) { h.tenang = 0; h.acuan = uk; h.acuB = uB; h.riwayat = [R[R.length - 1]]; }
       }
-      if (!h.bergeser) h.tenang += dt; const geser = h.tenang < 0.12;
+      if (h.dorongK) h.tenang = 0; else if (!h.bergeser) h.tenang += dt; const geser = h.tenang < 0.12;
       const susul = (a, b, t) => a + (b - a) * (1 - Math.exp(-dt / t)); if (!h.segel || h.sejak < 0.18 || !h.acuan) { h.acuan = uk; h.acuB = uB; } else { h.acuan = susul(h.acuan, uk, uk < h.acuan ? 0.5 : 1.7); h.acuB = susul(h.acuB, uB, uB < h.acuB ? 0.5 : 1.7); }
       let tumbuh = 1; if (!geser && h.riwayat.length > 1) {
         let cepat = 0, r0 = null; for (const r of h.riwayat) { const c = Math.min(uk / r[1], uB / r[4]); if (c > cepat) { cepat = c; r0 = r; } } const dekat = 1.15 * (cepat - 1) / uk, samping = Math.hypot((cx - 0.5) * A / uk - r0[2], (cy - 0.5) / uk - r0[3]);
@@ -74,16 +83,17 @@ export class Pemain {
         const terbuka = k.segel === 'telapak' || (h.segel === 'jentik' && (k.segel === 'telunjuk' || k.segel === 'tiga' || k.segel === 'dua'));
         if (h.tumbuh > 1.16 || (h.segel !== 'telapak' && h.segel !== 'mekar' && terbuka && h.tKand > 0.06 && h.nKand > 1)) { this._lepas(h); continue; }
       }
-      const diam = DIAM[s], sabar = !s ? 0.30 : diam || (h.segel ? this.tunggu.ganti : s === 'jentik' ? Math.max(0.10, this.tunggu.baru) : this.tunggu.baru);
+      const diam = DIAM[s], sabar = !s ? 0.30 : h.dorongK && !diam ? 0.28 : diam || (h.segel ? this.tunggu.ganti : s === 'jentik' ? Math.max(0.10, this.tunggu.baru) : this.tunggu.baru);
       if (s !== h.segel && h.nKand > 1 && h.tunda <= 0) { if (h.tKand > sabar && (!diam || h.tenang > sabar)) { h.segel = s; h.sejak = 0; h.riwayat = h.riwayat.slice(-1); } else if (diam && h.segel && h.tKand > 0.24) h.segel = null; }   // telapak terbuka = tangan biasa sampai ia diam
       if (h.segel === 'telapak' && geser && h.isi < 0.5) { h.segel = null; h.tKand = 0; }
     }
+    if ((ka.segel === 'mekar' || ki.segel === 'mekar') && ka.dorongK + ki.dorongK) for (const h of [ka, ki]) if (h.segel === 'mekar') { h.segel = null; h.kandidat = null; h.tKand = 0; }   // satu telapak digeser = menoleh, bukan jurus dua telapak
   }
-  _lepas(h) { h.lepas = true; h.segelLepas = h.segel; h.tunda = 0.45; h.riwayat = []; h.vUlur = 7; h.tumbuh = 1; h.segel = null; h.sejak = 0; h.kandidat = null; h.tKand = 0; }
+  _lepas(h) { h.lepas = true; h.lihat = false; h.tLihat = h.tBuka = 0; h.jk = h.dorongK = 0; h.segelLepas = h.segel; h.tunda = 0.45; h.riwayat = []; h.vUlur = 7; h.tumbuh = 1; h.segel = null; h.sejak = 0; h.kandidat = null; h.tKand = 0; }
 
   // tetikus / sentuh / papan ketik: tangan kanan memainkan pose, tangan kiri menemani
   dariTikus(dt) {
-    const K = this.tikus, h = this.tangan.kanan, k = this.tangan.kiri; h.lepas = k.lepas = false; h.tunda = Math.max(0, h.tunda - dt); h.ada = true; k.ada = true; h.tenang = k.tenang = 9; h.gerak = k.gerak = null; h.hilang = k.hilang = 0;
+    const K = this.tikus, h = this.tangan.kanan, k = this.tangan.kiri; h.lepas = k.lepas = false; h.tunda = Math.max(0, h.tunda - dt); h.ada = true; k.ada = true; h.tenang = k.tenang = 9; h.gerak = k.gerak = null; h.lihat = k.lihat = false; h.dorongK = k.dorongK = 0; h.hilang = k.hilang = 0;
     if (K.tahan && h.segel !== K.tahan && h.tunda <= 0) { h.segel = K.tahan; h.sejak = 0; } else if (K.tahan && h.segel) h.sejak += dt;
     if (!K.tahan && h.segel) { if (h.sejak > 0.08) this._lepas(h); else h.segel = null; h.tunda = 0.28; }
     const mau = h.segel ? POSE[h.segel] : h.ulur > 0.35 ? (this.gaya === 'ninja' || h.segelLepas === 'kepal' ? POSE.telapak : POSE[h.segelLepas] || POSE.telapak) : POSE.santai; const lunak = (o, ke, r) => { const f = 1 - Math.exp(-dt * r); o.pose1 = campurPose(o.pose1 || o.pose, ke, f); o.pose = campurPose(o.pose, o.pose1, f); }; lunak(h, mau, 28); lunak(k, this.poseKiri ? POSE[this.poseKiri] : h.segel === 'silang' ? POSE.kepal : POSE.santai, 16);   // dua tahap: berangsur di awal dan di akhir

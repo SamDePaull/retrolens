@@ -1,6 +1,6 @@
 // Kerangka permainan bersama: menu, HUD, bidikan, mode BEBAS & TANTANGAN, kamera, pengaturan. Tiap game mengisi lewat objek `game`.
 import { Mesin, MUTU, tinggi, THREE } from './mesin.js';
-import { Pemain, V, jepit } from './pemain.js';
+import { segelBentuk, Pemain, V, jepit } from './pemain.js';
 import { Pelacak } from './pelacak.js';
 import { Suara } from './suara.js';
 import { gambarTangan } from './pose.js';
@@ -45,7 +45,7 @@ export class Permainan {
     const g = this.game, D = document.createElement('div'); D.id = 'antar'; document.body.append(D);
     D.innerHTML = `
       <div id="tepi" aria-hidden="true"><i><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></i><i><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></i></div>
-      <div id="bidikan" aria-hidden="true"><div class="bidik kanan"><svg viewBox="0 0 64 64"><circle class="alas" cx="32" cy="32" r="22"/><circle class="isi" cx="32" cy="32" r="22" pathLength="100"/><circle class="titik" cx="32" cy="32" r="2.4"/></svg></div><div class="bidik kiri"><svg viewBox="0 0 64 64"><circle class="alas" cx="32" cy="32" r="22"/><circle class="isi" cx="32" cy="32" r="22" pathLength="100"/><circle class="titik" cx="32" cy="32" r="2.4"/></svg></div>
+      <div id="bidikan" aria-hidden="true"><div class="bidik kanan"><svg viewBox="0 0 64 64"><circle class="alas" cx="32" cy="32" r="22"/><circle class="isi" cx="32" cy="32" r="22" pathLength="100"/><circle class="titik" cx="32" cy="32" r="2.4"/><path class="toleh a" d="M4 23l-9 9 9 9"/><path class="toleh b" d="M60 23l9 9-9 9"/></svg></div><div class="bidik kiri"><svg viewBox="0 0 64 64"><circle class="alas" cx="32" cy="32" r="22"/><circle class="isi" cx="32" cy="32" r="22" pathLength="100"/><circle class="titik" cx="32" cy="32" r="2.4"/><path class="toleh a" d="M4 23l-9 9 9 9"/><path class="toleh b" d="M60 23l9 9-9 9"/></svg></div>
         <div id="kunci"><i></i><i></i><i></i><i></i><b></b><span><em></em></span></div></div>
       <div id="apung" aria-hidden="true"></div>
       <div id="spanduk" aria-live="polite"><strong lang="ja"></strong><span></span></div>
@@ -148,7 +148,7 @@ export class Permainan {
   bilah(isi) { const b = $('bilah'); if (this._bilah !== isi.join('')) { this._bilah = isi.join(''); b.innerHTML = this._bilah; } }
 
   // ------------------------------------------------------------------ mode
-  _reset() { this.pemain.kosongkan(); this.kendali.bersih(); this.mesin.kota.kosongkan(); this.mesin.efek.bersih(); this.mesin.dunia.bersihkan(); this.skor = 0; this.kombo = 0; this.tKombo = 0; this.potongan = 0; this.runtuhan = 0; this.serentak = 0; this.antreTumbuh = []; this.waktu = 0; for (const a of this.apung) a.e.remove(); this.apung = []; this.tujuan('', ''); $('waktu').textContent = ''; this.mesin.sudutMau.yaw = 0; this.arahK = this.vK = 0; this.seret = null; this.putarTombol = 0; }
+  _reset() { this.pemain.kosongkan(); this.kendali.bersih(); this.mesin.kota.kosongkan(); this.mesin.efek.bersih(); this.mesin.dunia.bersihkan(); this.skor = 0; this.kombo = 0; this.tKombo = 0; this.potongan = 0; this.runtuhan = 0; this.serentak = 0; this.antreTumbuh = []; this.waktu = 0; for (const a of this.apung) a.e.remove(); this.apung = []; this.tujuan('', ''); $('waktu').textContent = ''; this.mesin.sudutMau.yaw = 0; this.arahK = this.vK = 0; this.seret = null; this.putarTombol = 0; this.bantu = null; this.tSepi = 0; }
   _bangun(list) { for (const d of list) { const [jenis, x, z, o = {}] = d; this.mesin.kota.tambah({ jenis, x, z, rot: o.rot ?? -Math.atan2(x, -z + 2) * 0.75 + (o.putar || 0), ...o }); } this.suara.main('muncul'); }
   _tataMenu() { this.mesin.kota.kosongkan(); this.mesin.dunia.bersihkan(); this.mesin.efek.bersih(); for (const [jenis, x, z] of this.game.tataMenu) this.mesin.kota.tambah({ jenis, x, z, rot: -Math.atan2(x, -z + 2) * 0.75, tumbuh: false }); }
   mulaiBebas() { this._reset(); this.permainanMode = 'bebas'; this.babak = null; this.noTata = ((this.noTata ?? -1) + 1) % this.game.tataBebas.length; this._bangun(this.game.tataBebas[this.noTata]); this.kendali.mulai(null); this.tujuan('Mode bebas', SENTUH ? 'Jeda, lalu Ulangi, untuk tata letak lain' : 'Tekan R untuk tata letak lain'); this.ke('main'); this.suara.tegang = 0.35; this.petunjuk(this.pemain.sumber === 'kamera' ? this.game.ajakanKamera : SENTUH ? this.game.ajakanSentuh : this.game.ajakanTikus, 7); }
@@ -174,23 +174,30 @@ export class Permainan {
   // Di tengah layar bidikan bebas dan pandangan tenang; bidikan yang didorong ke tepi kiri atau kanan memutar pandangan. Tangan yang sedang naik, turun, atau hilang tidak pernah memutar.
   _putarKamera(dt, main) {
     const P = this.pemain, M = this.mesin, K = P.tikus, h = this.kendali.utama?.() || P.tangan.kanan, S = M.sudutMau; if (!main) { this.arahK = this.vK = 0; S.yaw = -Math.sin(M.nyata * 0.13) * 0.083; S.pitch = -0.045; this._tepi(0); return; }
-    const bx = h.bidik.x, by = h.bidik.y, tikus = P.sumber === 'tikus', mati = tikus && K.sentuh ? 0.36 : 0.25; let v = 0;
-    for (const t of tikus ? [h] : [P.tangan.kanan, P.tangan.kiri]) {   // tangan mana pun boleh mendorong; dua tangan yang membuka ke arah berlawanan saling meniadakan
-      const x = t.bidik.x - 0.5, u = jepit((Math.abs(x) - mati) / (0.46 - mati), 0, 1), boleh = tikus ? !K.diam && (!K.sentuh || K.turun) : t.ada && t.hilang < 0.12 && !t.datang && t.siap && !t.tegak;
-      t.tTepi = boleh && u > 0 ? (t.tTepi || 0) + dt : 0; if (!t.tTepi || this.seret) { t.ujungT = 0; t.tarik = false; continue; } let w = -Math.sign(x) * Math.pow(u, 1.3) * 1.9;
-      if (!tikus) {   // tangan lebih lambat berhenti daripada tetikus: mulai pelan, makin cepat kalau didorong lama, dan berhenti begitu tangan mulai ditarik kembali
-        const j = Math.abs(t.jauh); if (t.tarik) { t.ujungT = Math.min(t.ujungT, j); if (j > t.ujungT + TARIK) { t.tarik = false; t.ujungT = j; } } else { t.ujungT = Math.max(t.ujungT || 0, j); if (j < t.ujungT - TARIK) t.tarik = true; }
-        w = t.tarik ? 0 : -Math.sign(x) * Math.pow(u, 0.8) * this._lajuPutar(-Math.sign(x), t, dt) * jepit((t.tTepi - 0.06) / 0.12, 0, 1);
-      }
-      if (this.kunciHal && t.segel && u < 0.8) w *= t.segel === 'telapak' || t.segel === 'mekar' ? 0.3 : 0;   // sasaran yang terkunci tidak boleh lari selagi jurus diisi
-      v += w;
+    const bx = h.bidik.x, by = h.bidik.y, tikus = P.sumber === 'tikus'; let v = 0;
+    if (tikus) { const mati = K.sentuh ? 0.36 : 0.25, u = jepit((Math.abs(bx - 0.5) - mati) / (0.46 - mati), 0, 1); if (!this.seret && !K.diam && (!K.sentuh || K.turun)) v = -Math.sign(bx - 0.5) * Math.pow(u, 1.3) * 1.9; if (this.kunciHal && h.segel && u < 0.8) v *= h.segel === 'telapak' ? 0.3 : 0; }   // sasaran yang terkunci tidak boleh lari selagi jurus diisi
+    else for (const t of [P.tangan.kanan, P.tangan.kiri]) {   // telapak mana pun boleh mendorong; dua telapak yang membuka ke arah berlawanan saling meniadakan. Tangan yang membentuk segel tidak pernah memutar
+      const dorong = t.hilang < 0.12 && t.dorongK && t.segel !== 'mekar'; t.tTepi = dorong ? Math.min(9, (t.tTepi || 0) + dt) : Math.max(0, Math.min(0.13, t.tTepi || 0) - dt); if (!dorong) { if (t.tTepi && t.lihat && t.lebihK) continue; t.ujungT = 0; t.tarik = false; continue; }
+      // tangan lebih lambat berhenti daripada tetikus: mulai pelan, makin cepat kalau didorong lama, dan berhenti begitu tangan mulai ditarik kembali
+      const j = Math.abs(t.jk); if (t.tarik) { t.ujungT = Math.min(t.ujungT, j); if (j > t.ujungT + TARIK) { t.tarik = false; t.ujungT = j; } } else { t.ujungT = Math.max(t.ujungT || 0, j); if (j < t.ujungT - TARIK) t.tarik = true; }
+      if (!t.tarik) v -= t.dorongK * Math.pow(jepit(t.lebihK / 0.20, 0, 1), 0.8) * this._lajuPutar(-t.dorongK, t, dt) * jepit((t.tTepi - 0.03) / 0.10, 0, 1);
     }
-    if (this.putarTombol) v = -this.putarTombol * 1.6; this.vK = (this.vK || 0) + (v - (this.vK || 0)) * (1 - Math.exp(-dt * (!v || (!tikus && Math.abs(v) < Math.abs(this.vK)) ? 13 : 6.5))); this.arahK = jepit((this.arahK || 0) + this.vK * dt, -BATAS_PUTAR, BATAS_PUTAR); S.yaw = this.arahK - (bx - 0.5) * 0.14; S.pitch = -0.045 - (by - 0.45) * 0.30; this._tepi(Math.abs(this.arahK) >= BATAS_PUTAR ? 0 : this.vK / 1.9);
+    if (this.putarTombol) v = -this.putarTombol * 1.6; v = this._bantuToleh(dt, v);
+    this.vK = (this.vK || 0) + (v - (this.vK || 0)) * (1 - Math.exp(-dt * (!v || (!tikus && Math.abs(v) < Math.abs(this.vK)) ? 13 : 6.5))); this.arahK = jepit((this.arahK || 0) + this.vK * dt, -BATAS_PUTAR, BATAS_PUTAR);
+    const ikut = tikus || segelBentuk(h.segel) ? 1 : 0; this.ikutB = (this.ikutB ?? 1) + (ikut - (this.ikutB ?? 1)) * (1 - Math.exp(-dt * 5)); S.yaw = this.arahK - (bx - 0.5) * 0.14 * this.ikutB; S.pitch = -0.045 - (by - 0.45) * 0.30; this._tepi(Math.abs(this.arahK) >= BATAS_PUTAR ? 0 : this.vK / 1.9);
+  }
+  // layar sudah kosong dari sasaran dan efek jurus sudah selesai: pandangan pelan-pelan menoleh ke bangunan terdekat. Berhenti begitu pemain menggeser sendiri atau mulai mengisi jurus
+  _bantuToleh(dt, v) {
+    const M = this.mesin, J = this.kendali, T = Object.values(this.pemain.tangan); if (v || this.seret) { this.tSepi = -1.5; this.bantu = null; return v; }
+    if (this.kunciMain || this._akhir || J.aktif.length || J.wil || J.siap || T.some(h => h.isi > 0.05 || segelBentuk(h.segel))) { this.tSepi = 0; this.bantu = null; return 0; }
+    const arah = b => -Math.atan2(b.pos.x - M.pihak.x, M.pihak.z - b.pos.z) - (this.arahK || 0), L = M.kota.bangunan.filter(b => !b.runtuh && !b.mati && !b.lindungi && Math.abs(arah(b) + (this.arahK || 0)) < BATAS_PUTAR); if (!L.length) { this.bantu = null; return 0; }
+    if (!this.bantu || !L.includes(this.bantu)) { this.bantu = null; const tampak = L.some(b => { const q = M.layar(b.pusat); return q.depan && q.x > 0.06 && q.x < 0.94; }); this.tSepi = tampak ? 0 : (this.tSepi || 0) + dt; if (this.tSepi < 1.2) return 0; this.bantu = L.sort((a, b) => Math.abs(arah(a)) - Math.abs(arah(b)))[0]; }
+    const d = arah(this.bantu); if (Math.abs(d) < 0.06) { this.bantu = null; this.tSepi = 0; return 0; } return jepit(d * 2.2, -0.75, 0.75);
   }
   // laju menoleh dengan tangan (radian per detik). Saat bangunan yang masih berdiri lewat di tengah pandangan, laju turun supaya mudah berhenti di sana
   _lajuPutar(arah, t, dt) {
     const M = this.mesin, y = M.sudut.yaw; let dekat = 9; for (const b of M.kota.bangunan) if (!b.runtuh && !b.mati) { const d = (-Math.atan2(b.pos.x - M.pihak.x, M.pihak.z - b.pos.z) - y) * arah; if (d > -0.05 && d < dekat) dekat = d; }
-    const singgah = jepit(1.35 - dekat / (0.16 + 0.13 * Math.abs(this.vK || 0)), 0, 1); t.tLaju = t.tTepi <= dt * 1.5 ? 0 : Math.max(0, (t.tLaju || 0) + dt * (1 - 3 * singgah)); const v = 0.95 + 0.95 * jepit((t.tLaju - 0.5) / 1.1, 0, 1); return v + (0.5 - v) * singgah;
+    const singgah = jepit(1.35 - dekat / (0.16 + 0.13 * Math.abs(this.vK || 0)), 0, 1); t.tLaju = t.tTepi <= dt * 1.5 ? 0 : Math.max(0, (t.tLaju || 0) + dt * (1 - 3 * singgah)); const v = 1.00 + 0.90 * jepit((t.tLaju - 0.5) / 1.1, 0, 1); return v + (0.5 - v) * singgah;
   }
   _tepi(v) { const [a, b] = $('tepi').children, x = Math.round(jepit(v, 0, 1) * 20) / 20, y = Math.round(jepit(-v, 0, 1) * 20) / 20; if (this._tx !== x) { this._tx = x; a.style.opacity = x; } if (this._ty !== y) { this._ty = y; b.style.opacity = y; } }
   _aturan(dt, dtN) {
@@ -204,7 +211,7 @@ export class Permainan {
   }
   _gambarUI(dtN, main) {
     const W = innerWidth, H = innerHeight, P = this.pemain; $('skor').textContent = this.skor.toLocaleString('id-ID'); $('kombo').textContent = this.kombo > 1 ? `kombo ${this.kombo}` : ''; const w = $('waktu'); if (main && this.babak?.waktu) { const s = Math.max(0, Math.ceil(this.sisa)); w.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; w.classList.toggle('genting', s <= 10); } else w.textContent = '';
-    for (const s of ['kanan', 'kiri']) { const h = P.tangan[s], e = this.$b[s], t = main && this.kendali.tampilBidik(h); e.classList.toggle('ada', !!t); if (t) { e.style.transform = `translate(${h.bidik.x * W}px,${h.bidik.y * H}px)`; e.style.color = '#' + h.warna.getHexString(); e.querySelector('.isi').style.strokeDashoffset = 100 - h.isi * 100; e.classList.toggle('penuh', h.isi >= 0.995); e.classList.toggle('kurang', P.sumber !== 'tikus' && h.isi < P.batasIsi); } }
+    for (const s of ['kanan', 'kiri']) { const h = P.tangan[s], e = this.$b[s], t = main && this.kendali.tampilBidik(h); e.classList.toggle('ada', !!t); if (t) { e.style.transform = `translate(${h.bidik.x * W}px,${h.bidik.y * H}px)`; e.style.color = '#' + h.warna.getHexString(); e.querySelector('.isi').style.strokeDashoffset = 100 - h.isi * 100; e.classList.toggle('penuh', h.isi >= 0.995); e.classList.toggle('kurang', P.sumber !== 'tikus' && h.isi < P.batasIsi); const l = P.sumber !== 'tikus' && !segelBentuk(h.segel) && h.isi < 0.05; e.classList.toggle('lihat', l); e.classList.toggle('ke-kiri', l && h.dorongK < 0); e.classList.toggle('ke-kanan', l && h.dorongK > 0); } }
     const K = $('kunci'), b = main ? this.kunciHal : null; if (b && !b.runtuh && !b.mati) { const M = this.mesin; let x0 = 1, x1 = 0, y0 = 1, y1 = 0; const j = b.jari * 0.85, t = b.tinggi; for (const [x, y] of [[-j, 0], [j, 0], [-j, t], [j, t]]) { _p.set(b.pos.x + x * Math.cos(M.sudut.yaw), b.pos.y + y - (b.melayang ? 4 : 0), b.pos.z - x * Math.sin(M.sudut.yaw)); const q = M.layar(_p); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, 1 - q.y); y1 = Math.max(y1, 1 - q.y); } K.classList.add('ada'); K.classList.toggle('lindung', b.lindungi); K.style.transform = `translate(${x0 * W}px,${y0 * H}px)`; K.style.width = (x1 - x0) * W + 'px'; K.style.height = (y1 - y0) * H + 'px'; const n = b.lindungi ? b.nama + ' (lindungi!)' : b.nama; if (this._nk !== n) { this._nk = n; K.querySelector('b').textContent = n; } K.querySelector('em').style.width = jepit((b.berdiri / b.awal - 0.4) / 0.6, 0, 1) * 100 + '%'; } else K.classList.remove('ada');
     for (const a of [...this.apung]) { a.t += dtN; const q = this.mesin.layar(_p.copy(a.p).setY(a.p.y + a.t * 5)); if (a.t > 1.5 || !q.depan) { a.e.remove(); this.apung.splice(this.apung.indexOf(a), 1); continue; } a.e.style.transform = `translate(${q.x * W}px,${(1 - q.y) * H}px) translate(-50%,-50%) scale(${1 + 0.5 * Math.max(0, 0.18 - a.t) / 0.18})`; a.e.style.opacity = Math.min(1, (1.5 - a.t) * 2.5); } if (this._tP > 0) { this._tP -= dtN; if (this._tP <= 0) $('petunjuk').classList.remove('ada'); }
     if (P.sumber === 'kamera' && main) { const a = P.tangan.kanan.ada || P.tangan.kiri.ada; this._tT = a ? 0 : (this._tT || 0) + dtN; if (this._tT > 2.5) { this.petunjuk('Tangan belum terlihat. Angkat satu tangan ke arah kamera.', 1); } }
