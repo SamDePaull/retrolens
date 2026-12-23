@@ -3,8 +3,8 @@ import { V, jepit, tinggi } from './permainan.js';
 
 export class Kendali {
   constructor(G) { this.G = G; this.m = G.mesin; this.E = G.mesin.efek; this.K = G.mesin.kota; this.S = G.suara; this.P = G.pemain; this.hitungan = {}; this.izin = null; this.aktif = []; }
-  tampilBidik(h) { return this.P.sumber === 'tikus' ? h.sisi === 'kanan' : h.ada; }
-  utama() { const { kanan: a, kiri: b } = this.P.tangan; if (this.P.sumber === 'tikus') return a; return b.ada && b.isi > a.isi ? b : a.ada || !b.ada ? a : b; }
+  tampilBidik(h) { return this.P.sumber === 'tikus' ? h.sisi === 'kanan' : h.ada && !(h.datang && h.rendah); }
+  utama() { const { kanan: a, kiri: b } = this.P.tangan; if (this.P.sumber === 'tikus') return a; if (b.ada && b.isi > a.isi) return b; const siaga = h => h.ada && !h.datang; return siaga(a) ? a : siaga(b) ? b : a.ada || !b.ada ? a : b; }
 
   // titik sasaran: bangunan terkunci di arah bidik, atau tanah
   sasaran(h) {

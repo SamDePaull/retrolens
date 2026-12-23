@@ -171,12 +171,26 @@ export class Permainan {
     const main = this.keadaan === 'main'; if (main) this._aturan(dt, dtN); this.kendali.boleh = main && !this.kunciMain && !this._akhir; if (main) this.kendali.langkah(dt, dtN); else this.kendali.demo?.(dt, dtN, this.keadaan); P.langkah(dt, dtN);
     this._putarKamera(dtN, main); this._gambarUI(dtN, main);
   }
-  // Di tengah layar bidikan bebas dan pandangan tenang; makin dekat bidikan ke tepi kiri atau kanan, makin cepat pandangan berputar.
+  // Di tengah layar bidikan bebas dan pandangan tenang; bidikan yang didorong ke tepi kiri atau kanan memutar pandangan. Tangan yang sedang naik, turun, atau hilang tidak pernah memutar.
   _putarKamera(dt, main) {
     const P = this.pemain, M = this.mesin, K = P.tikus, h = this.kendali.utama?.() || P.tangan.kanan, S = M.sudutMau; if (!main) { this.arahK = this.vK = 0; S.yaw = -Math.sin(M.nyata * 0.13) * 0.083; S.pitch = -0.045; this._tepi(0); return; }
-    const bx = h.bidik.x, by = h.bidik.y, tikus = P.sumber === 'tikus', mati = tikus && K.sentuh ? 0.36 : 0.25, u = jepit((Math.abs(bx - 0.5) - mati) / (0.46 - mati), 0, 1), boleh = tikus ? !K.diam && (!K.sentuh || K.turun) : h.ada;
-    let v = boleh && !this.seret ? -Math.sign(bx - 0.5) * Math.pow(u, 1.3) * 1.9 : 0; if (this.kunciHal && h.segel && u < 0.8) v *= h.segel === 'telapak' ? 0.3 : 0;   // sasaran yang terkunci tidak boleh lari selagi jurus diisi
-    if (this.putarTombol) v = -this.putarTombol * 1.6; this.vK = (this.vK || 0) + (v - (this.vK || 0)) * (1 - Math.exp(-dt * (v ? 6.5 : 13))); this.arahK = jepit((this.arahK || 0) + this.vK * dt, -BATAS_PUTAR, BATAS_PUTAR); S.yaw = this.arahK - (bx - 0.5) * 0.14; S.pitch = -0.045 - (by - 0.45) * 0.30; this._tepi(Math.abs(this.arahK) >= BATAS_PUTAR ? 0 : this.vK / 1.9);
+    const bx = h.bidik.x, by = h.bidik.y, tikus = P.sumber === 'tikus', mati = tikus && K.sentuh ? 0.36 : 0.25; let v = 0;
+    for (const t of tikus ? [h] : [P.tangan.kanan, P.tangan.kiri]) {   // tangan mana pun boleh mendorong; dua tangan yang membuka ke arah berlawanan saling meniadakan
+      const x = t.bidik.x - 0.5, u = jepit((Math.abs(x) - mati) / (0.46 - mati), 0, 1), boleh = tikus ? !K.diam && (!K.sentuh || K.turun) : t.ada && t.hilang < 0.12 && !t.datang && t.siap && !t.tegak;
+      t.tTepi = boleh && u > 0 ? (t.tTepi || 0) + dt : 0; if (!t.tTepi || this.seret) { t.ujungT = 0; t.tarik = false; continue; } let w = -Math.sign(x) * Math.pow(u, 1.3) * 1.9;
+      if (!tikus) {   // tangan lebih lambat berhenti daripada tetikus: mulai pelan, makin cepat kalau didorong lama, dan berhenti begitu tangan mulai ditarik kembali
+        const j = Math.abs(t.jauh); if (t.tarik) { t.ujungT = Math.min(t.ujungT, j); if (j > t.ujungT + TARIK) { t.tarik = false; t.ujungT = j; } } else { t.ujungT = Math.max(t.ujungT || 0, j); if (j < t.ujungT - TARIK) t.tarik = true; }
+        w = t.tarik ? 0 : -Math.sign(x) * Math.pow(u, 0.8) * this._lajuPutar(-Math.sign(x), t, dt) * jepit((t.tTepi - 0.06) / 0.12, 0, 1);
+      }
+      if (this.kunciHal && t.segel && u < 0.8) w *= t.segel === 'telapak' || t.segel === 'mekar' ? 0.3 : 0;   // sasaran yang terkunci tidak boleh lari selagi jurus diisi
+      v += w;
+    }
+    if (this.putarTombol) v = -this.putarTombol * 1.6; this.vK = (this.vK || 0) + (v - (this.vK || 0)) * (1 - Math.exp(-dt * (!v || (!tikus && Math.abs(v) < Math.abs(this.vK)) ? 13 : 6.5))); this.arahK = jepit((this.arahK || 0) + this.vK * dt, -BATAS_PUTAR, BATAS_PUTAR); S.yaw = this.arahK - (bx - 0.5) * 0.14; S.pitch = -0.045 - (by - 0.45) * 0.30; this._tepi(Math.abs(this.arahK) >= BATAS_PUTAR ? 0 : this.vK / 1.9);
+  }
+  // laju menoleh dengan tangan (radian per detik). Saat bangunan yang masih berdiri lewat di tengah pandangan, laju turun supaya mudah berhenti di sana
+  _lajuPutar(arah, t, dt) {
+    const M = this.mesin, y = M.sudut.yaw; let dekat = 9; for (const b of M.kota.bangunan) if (!b.runtuh && !b.mati) { const d = (-Math.atan2(b.pos.x - M.pihak.x, M.pihak.z - b.pos.z) - y) * arah; if (d > -0.05 && d < dekat) dekat = d; }
+    const singgah = jepit(1.35 - dekat / (0.16 + 0.13 * Math.abs(this.vK || 0)), 0, 1); t.tLaju = t.tTepi <= dt * 1.5 ? 0 : Math.max(0, (t.tLaju || 0) + dt * (1 - 3 * singgah)); const v = 0.95 + 0.95 * jepit((t.tLaju - 0.5) / 1.1, 0, 1); return v + (0.5 - v) * singgah;
   }
   _tepi(v) { const [a, b] = $('tepi').children, x = Math.round(jepit(v, 0, 1) * 20) / 20, y = Math.round(jepit(-v, 0, 1) * 20) / 20; if (this._tx !== x) { this._tx = x; a.style.opacity = x; } if (this._ty !== y) { this._ty = y; b.style.opacity = y; } }
   _aturan(dt, dtN) {
@@ -199,5 +213,5 @@ export class Permainan {
   // ------------------------------------------------------------------ alat uji
   uji() { return { simulasi: (d, f, hz) => this.mesin.simulasi(d, f, hz), gambar: () => this.mesin.gambar() }; }
 }
-const _p = new THREE.Vector3(), BATAS_PUTAR = 1.75, PUTAR = { a: -1, arrowleft: -1, d: 1, arrowright: 1 };   // radian ke tiap sisi; tombol untuk menoleh
+const _p = new THREE.Vector3(), BATAS_PUTAR = 1.75, TARIK = 0.07, PUTAR = { a: -1, arrowleft: -1, d: 1, arrowright: 1 };   // radian ke tiap sisi; tombol untuk menoleh
 export { V, jepit, tinggi, THREE, gambarTangan, NAMA_BANGUNAN, aman };
