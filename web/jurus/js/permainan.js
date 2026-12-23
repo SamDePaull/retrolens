@@ -44,6 +44,7 @@ export class Permainan {
   _dom() {
     const g = this.game, D = document.createElement('div'); D.id = 'antar'; document.body.append(D);
     D.innerHTML = `
+      <div id="tepi" aria-hidden="true"><i><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></i><i><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></i></div>
       <div id="bidikan" aria-hidden="true"><div class="bidik kanan"><svg viewBox="0 0 64 64"><circle class="alas" cx="32" cy="32" r="22"/><circle class="isi" cx="32" cy="32" r="22" pathLength="100"/><circle class="titik" cx="32" cy="32" r="2.4"/></svg></div><div class="bidik kiri"><svg viewBox="0 0 64 64"><circle class="alas" cx="32" cy="32" r="22"/><circle class="isi" cx="32" cy="32" r="22" pathLength="100"/><circle class="titik" cx="32" cy="32" r="2.4"/></svg></div>
         <div id="kunci"><i></i><i></i><i></i><i></i><b></b><span><em></em></span></div></div>
       <div id="apung" aria-hidden="true"></div>
@@ -116,11 +117,14 @@ export class Permainan {
   // ------------------------------------------------------------------ masukan tetikus, sentuh, papan ketik
   _masukan() {
     const K = this.pemain.tikus, k = $('kanvas'); const pos = e => { K.x = jepit(e.clientX / innerWidth, 0.01, 0.99); K.y = jepit(e.clientY / innerHeight, 0.02, 0.95); };
-    addEventListener('pointermove', e => { if (this.pemain.sumber === 'tikus' && (this.keadaan === 'main' || this.keadaan === 'menu')) pos(e); }); k.addEventListener('pointerdown', e => { if (this.keadaan !== 'main' || this.pemain.sumber !== 'tikus') return; pos(e); if (e.button === 2) return this.kendali.batal?.(); this.suara.mulai(); try { k.setPointerCapture(e.pointerId); } catch (x) { /* abaikan */ } this.kendali.tekan(true); }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { if (this.keadaan === 'main') this.kendali.tekan(false); }); k.addEventListener('contextmenu', e => e.preventDefault());
+    addEventListener('pointermove', e => {
+      const main = this.keadaan === 'main'; if (main && e.buttons & 2 && e.pointerType !== 'touch') { this.seret ||= { x: e.clientX, a: this.arahK || 0 }; this.arahK = jepit(this.seret.a - (e.clientX - this.seret.x) / innerWidth * 4.2, -BATAS_PUTAR, BATAS_PUTAR); return; } this.seret = null;
+      K.sentuh = e.pointerType === 'touch'; K.diam = !!e.target.closest?.('#alat'); if (this.pemain.sumber === 'tikus' && (main || this.keadaan === 'menu')) pos(e);
+    }); document.documentElement.addEventListener('pointerleave', () => { K.diam = true; }); k.addEventListener('pointerdown', e => { if (this.keadaan !== 'main' || this.pemain.sumber !== 'tikus') return; if (e.button === 2) return; K.sentuh = e.pointerType === 'touch'; K.turun = true; K.diam = false; pos(e); this.suara.mulai(); try { k.setPointerCapture(e.pointerId); } catch (x) { /* abaikan */ } this.kendali.tekan(true); }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { K.turun = false; this.seret = null; if (e.button !== 2 && this.keadaan === 'main') this.kendali.tekan(false); }); k.addEventListener('contextmenu', e => e.preventDefault());
     addEventListener('keydown', e => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; const n = +e.key; if (this.keadaan === 'main' && n >= 1 && n <= 9) { this.suara.mulai(); if (this.pemain.sumber !== 'tikus') { this.pemain.sumber = 'tikus'; this.petunjuk('Pindah ke papan ketik dan tetikus', 2); } this.kendali.tombol(n - 1, true); return; }
-      const t = e.key.toLowerCase(); if (t === 'escape') { if (this._atasnya?.length) this.tutup(); else if (this.keadaan === 'main') this.jeda(); else if (this.keadaan === 'jeda') this.lanjut(); } else if (t === 'v') this.gantiPandang(); else if (t === 'm') this.atur('suara', !this.simpan.atur.suara); else if (t === 'f') this.layarPenuh(); else if (t === 'r' && this.keadaan === 'main') this.ulang(); else if (t === ' ' && this.keadaan === 'main') { e.preventDefault(); this.kendali.tekan(true); } else if (t === 'x' && this.keadaan === 'main') this.kendali.batal?.();
-    }); addEventListener('keyup', e => { const n = +e.key; if (this.keadaan === 'main' && n >= 1 && n <= 9) this.kendali.tombol(n - 1, false); if (e.key === ' ' && this.keadaan === 'main') this.kendali.tekan(false); }); addEventListener('blur', () => { K.tahan = null; }); document.addEventListener('visibilitychange', () => { if (document.hidden) this.jeda(); });
+      const t = e.key.toLowerCase(), pt = PUTAR[t]; if (pt && this.keadaan === 'main') { this.putarTombol = pt; if (t.length > 1) e.preventDefault(); return; } if (t === 'escape') { if (this._atasnya?.length) this.tutup(); else if (this.keadaan === 'main') this.jeda(); else if (this.keadaan === 'jeda') this.lanjut(); } else if (t === 'v') this.gantiPandang(); else if (t === 'm') this.atur('suara', !this.simpan.atur.suara); else if (t === 'f') this.layarPenuh(); else if (t === 'r' && this.keadaan === 'main') this.ulang(); else if (t === ' ' && this.keadaan === 'main') { e.preventDefault(); this.kendali.tekan(true); } else if (t === 'x' && this.keadaan === 'main') this.kendali.batal?.();
+    }); addEventListener('keyup', e => { const n = +e.key; if (PUTAR[e.key.toLowerCase()] === this.putarTombol) this.putarTombol = 0; if (this.keadaan === 'main' && n >= 1 && n <= 9) this.kendali.tombol(n - 1, false); if (e.key === ' ' && this.keadaan === 'main') this.kendali.tekan(false); }); addEventListener('blur', () => { K.tahan = null; this.putarTombol = 0; this.seret = null; }); document.addEventListener('visibilitychange', () => { if (document.hidden) this.jeda(); });
   }
 
   // ------------------------------------------------------------------ kota: skor & kejadian
@@ -144,7 +148,7 @@ export class Permainan {
   bilah(isi) { const b = $('bilah'); if (this._bilah !== isi.join('')) { this._bilah = isi.join(''); b.innerHTML = this._bilah; } }
 
   // ------------------------------------------------------------------ mode
-  _reset() { this.pemain.kosongkan(); this.kendali.bersih(); this.mesin.kota.kosongkan(); this.mesin.efek.bersih(); this.mesin.dunia.bersihkan(); this.skor = 0; this.kombo = 0; this.tKombo = 0; this.potongan = 0; this.runtuhan = 0; this.serentak = 0; this.antreTumbuh = []; this.waktu = 0; for (const a of this.apung) a.e.remove(); this.apung = []; this.tujuan('', ''); $('waktu').textContent = ''; this.mesin.sudutMau.yaw = 0; }
+  _reset() { this.pemain.kosongkan(); this.kendali.bersih(); this.mesin.kota.kosongkan(); this.mesin.efek.bersih(); this.mesin.dunia.bersihkan(); this.skor = 0; this.kombo = 0; this.tKombo = 0; this.potongan = 0; this.runtuhan = 0; this.serentak = 0; this.antreTumbuh = []; this.waktu = 0; for (const a of this.apung) a.e.remove(); this.apung = []; this.tujuan('', ''); $('waktu').textContent = ''; this.mesin.sudutMau.yaw = 0; this.arahK = this.vK = 0; this.seret = null; this.putarTombol = 0; }
   _bangun(list) { for (const d of list) { const [jenis, x, z, o = {}] = d; this.mesin.kota.tambah({ jenis, x, z, rot: o.rot ?? -Math.atan2(x, -z + 2) * 0.75 + (o.putar || 0), ...o }); } this.suara.main('muncul'); }
   _tataMenu() { this.mesin.kota.kosongkan(); this.mesin.dunia.bersihkan(); this.mesin.efek.bersih(); for (const [jenis, x, z] of this.game.tataMenu) this.mesin.kota.tambah({ jenis, x, z, rot: -Math.atan2(x, -z + 2) * 0.75, tumbuh: false }); }
   mulaiBebas() { this._reset(); this.permainanMode = 'bebas'; this.babak = null; this.noTata = ((this.noTata ?? -1) + 1) % this.game.tataBebas.length; this._bangun(this.game.tataBebas[this.noTata]); this.kendali.mulai(null); this.tujuan('Mode bebas', SENTUH ? 'Jeda, lalu Ulangi, untuk tata letak lain' : 'Tekan R untuk tata letak lain'); this.ke('main'); this.suara.tegang = 0.35; this.petunjuk(this.pemain.sumber === 'kamera' ? this.game.ajakanKamera : SENTUH ? this.game.ajakanSentuh : this.game.ajakanTikus, 7); }
@@ -165,9 +169,16 @@ export class Permainan {
   _langkah(dt, dtN) {
     const P = this.pemain, M = this.mesin; if (P.sumber === 'kamera' && this.video?.srcObject) { const v = this.video; if (v.currentTime !== this._vt) { this._vt = v.currentTime; const n = performance.now(); try { this.pelacak.deteksi(v, n); } catch (e) { console.warn(e); } this._pratinjau(); } P.dariKamera(this.pelacak.tangan, dtN); } else if (P.sumber === 'uji') P.dariKamera(this.pelacak.tangan, dtN); else P.dariTikus(dtN);
     const main = this.keadaan === 'main'; if (main) this._aturan(dt, dtN); this.kendali.boleh = main && !this.kunciMain && !this._akhir; if (main) this.kendali.langkah(dt, dtN); else this.kendali.demo?.(dt, dtN, this.keadaan); P.langkah(dt, dtN);
-    // kamera mengikuti bidikan
-    const h = this.kendali.utama?.() || P.tangan.kanan; const bx = main ? h.bidik.x : 0.5 + Math.sin(M.nyata * 0.13) * 0.18, by = main ? h.bidik.y : 0.45; M.sudutMau.yaw = -(bx - 0.5) * 0.92 * (main ? 1 : 0.5); M.sudutMau.pitch = -0.045 - (by - 0.45) * 0.26; this._gambarUI(dtN, main);
+    this._putarKamera(dtN, main); this._gambarUI(dtN, main);
   }
+  // Di tengah layar bidikan bebas dan pandangan tenang; makin dekat bidikan ke tepi kiri atau kanan, makin cepat pandangan berputar.
+  _putarKamera(dt, main) {
+    const P = this.pemain, M = this.mesin, K = P.tikus, h = this.kendali.utama?.() || P.tangan.kanan, S = M.sudutMau; if (!main) { this.arahK = this.vK = 0; S.yaw = -Math.sin(M.nyata * 0.13) * 0.083; S.pitch = -0.045; this._tepi(0); return; }
+    const bx = h.bidik.x, by = h.bidik.y, tikus = P.sumber === 'tikus', mati = tikus && K.sentuh ? 0.36 : 0.25, u = jepit((Math.abs(bx - 0.5) - mati) / (0.46 - mati), 0, 1), boleh = tikus ? !K.diam && (!K.sentuh || K.turun) : h.ada;
+    let v = boleh && !this.seret ? -Math.sign(bx - 0.5) * Math.pow(u, 1.3) * 1.9 : 0; if (this.kunciHal && h.segel && u < 0.8) v *= h.segel === 'telapak' ? 0.3 : 0;   // sasaran yang terkunci tidak boleh lari selagi jurus diisi
+    if (this.putarTombol) v = -this.putarTombol * 1.6; this.vK = (this.vK || 0) + (v - (this.vK || 0)) * (1 - Math.exp(-dt * (v ? 10 : 24))); this.arahK = jepit((this.arahK || 0) + this.vK * dt, -BATAS_PUTAR, BATAS_PUTAR); S.yaw = this.arahK - (bx - 0.5) * 0.14; S.pitch = -0.045 - (by - 0.45) * 0.30; this._tepi(Math.abs(this.arahK) >= BATAS_PUTAR ? 0 : this.vK / 1.9);
+  }
+  _tepi(v) { const [a, b] = $('tepi').children, x = Math.round(jepit(v, 0, 1) * 20) / 20, y = Math.round(jepit(-v, 0, 1) * 20) / 20; if (this._tx !== x) { this._tx = x; a.style.opacity = x; } if (this._ty !== y) { this._ty = y; b.style.opacity = y; } }
   _aturan(dt, dtN) {
     const L = this.babak, S = $('hitung'); this.tKombo -= dt; if (this.tKombo <= 0) this.kombo = 0;
     if (this._akhir) { this._akhir.t -= dtN; if (this._akhir.t <= 0) { const a = this._akhir; this._akhir = null; this._hasil(a.menang, a.sebab); } return; }
@@ -188,5 +199,5 @@ export class Permainan {
   // ------------------------------------------------------------------ alat uji
   uji() { return { simulasi: (d, f, hz) => this.mesin.simulasi(d, f, hz), gambar: () => this.mesin.gambar() }; }
 }
-const _p = new THREE.Vector3();
+const _p = new THREE.Vector3(), BATAS_PUTAR = 1.75, PUTAR = { a: -1, arrowleft: -1, d: 1, arrowright: 1 };   // radian ke tiap sisi; tombol untuk menoleh
 export { V, jepit, tinggi, THREE, gambarTangan, NAMA_BANGUNAN, aman };

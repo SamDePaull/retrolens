@@ -128,7 +128,7 @@ const VERT_KEPALA = /* glsl */`
 `;
 const FRAG_UMUM = /* glsl */`
   varying vec3 vRest, vNRest; varying vec4 vJari;
-  uniform vec3 uKulit, uKain, uTepi, uCahaya; uniform float uDaya, uWaktu, uKilap, uBalik; uniform sampler2D uLogo;
+  uniform vec3 uKulit, uKain, uTepi, uCahaya; uniform float uDaya, uWaktu, uKilap, uBalik, uPotong; uniform sampler2D uLogo;
   float hs(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
   float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hs(i), hs(i + vec2(1, 0)), f.x), mix(hs(i + vec2(0, 1)), hs(i + vec2(1, 1)), f.x), f.y); }
   float garis(float d, float w) { return 1. - smoothstep(w * .45, w, abs(d)); }
@@ -137,6 +137,7 @@ const FRAG_UMUM = /* glsl */`
 // Dua gaya. Tiap gaya mengisi: warna (vec3), kasar, logam, tato (0..1 = garis yang menyala)
 const GAYA = {
   kosmik: /* glsl */`
+    if (vRest.y < -uPotong) discard;                    // orang ketiga: sisanya digantikan lengan hoodie
     float punggung = smoothstep(.05, .45, vNRest.z), jariA = step(.5, vJari.w), al = vJari.y;
     // sarung tangan tanpa ujung jari: kain sampai ruas pertama
     float batas = vJari.x < .5 ? .52 : .40;
@@ -204,7 +205,7 @@ export class Tangan3D {
     if (sisi === 'kiri') this.kulit.scale.x = -1;
     this.grup.add(this.kulit);
     this.u = { uTulang: { value: Array.from({ length: TULANG }, () => new THREE.Matrix4()) }, uDaya: { value: 0 }, uWaktu: { value: 0 }, uKilap: { value: 0 },
-      uCahaya: { value: new THREE.Color(warna.cahaya) }, uKulit: { value: new THREE.Color(warna.kulit) }, uKain: { value: new THREE.Color(warna.kain) }, uTepi: { value: new THREE.Color(warna.tepi) }, uLogo: { value: logo }, uBalik: { value: sisi === 'kiri' ? -1 : 1 } };
+      uCahaya: { value: new THREE.Color(warna.cahaya) }, uKulit: { value: new THREE.Color(warna.kulit) }, uKain: { value: new THREE.Color(warna.kain) }, uTepi: { value: new THREE.Color(warna.tepi) }, uLogo: { value: logo }, uBalik: { value: sisi === 'kiri' ? -1 : 1 }, uPotong: { value: 1 } };
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0 });
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.u);
@@ -245,7 +246,7 @@ export class Tangan3D {
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     const m = new THREE.MeshStandardMaterial({ color: warna.lengan, roughness: 0.92, side: THREE.DoubleSide });
-    m.onBeforeCompile = s => {
+    const susun = badan => s => {                       // badan = lengan orang ketiga, cahayanya disamakan dengan kain badan
       s.uniforms.uLogo = this.u.uLogo; s.uniforms.uBalik = this.u.uBalik; s.uniforms.uTepi = this.u.uTepi; s.uniforms.uCahaya = this.u.uCahaya; s.uniforms.uDaya = this.u.uDaya;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vK;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvK = uv;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vK; uniform vec3 uTepi, uCahaya; uniform float uDaya, uBalik; uniform sampler2D uLogo;')
@@ -253,9 +254,10 @@ export class Tangan3D {
           ? `float rib = 1. - smoothstep(.155, .175, vK.y); diffuseColor.rgb *= 1. - rib * (.08 + .34 * smoothstep(.25, .6, abs(fract(vK.x * 34.) - .5) * 2.)); diffuseColor.rgb *= 1. - .45 * smoothstep(.012, .0, abs(vK.y - .168));
              vec2 lb = abs(vec2(vK.x - .25, vK.y - .275)) - vec2(.060, .030); float label = step(max(lb.x, lb.y), 0.), tulis = texture2D(uLogo, vec2((.25 - vK.x) * uBalik / .112 + .5, .115 + (.275 - vK.y) / .048 * .19)).g * label; diffuseColor.rgb = mix(diffuseColor.rgb, uTepi * (1. - tulis * .85), label); if (!gl_FrontFacing) diffuseColor.rgb *= .28;`
           : `float tali = smoothstep(.35, .5, abs(fract(vK.y * 13. + sin(vK.x * 6.2831) * .12) - .5)); diffuseColor.rgb *= 1. - tali * .45; diffuseColor.rgb = mix(diffuseColor.rgb, uTepi, step(vK.y, .03)); if (!gl_FrontFacing) diffuseColor.rgb *= .25;`)
-        .replace('#include <emissivemap_fragment>', gaya === 'kosmik' ? 'float tl = pow(1. - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0., 1.), 2.2); totalEmissiveRadiance += diffuseColor.rgb * (.55 + tl * 1.5) + uCahaya * uDaya * (.06 * smoothstep(.25, 0., vK.y) + .10 * tl);' : 'totalEmissiveRadiance += diffuseColor.rgb * .22 + uCahaya * uDaya * .10 * smoothstep(.25, 0., vK.y);');
+        .replace('#include <emissivemap_fragment>', badan ? `float rm = pow(1. - clamp(abs(dot(normal, normalize(vViewPosition))), 0., 1.), 2.4); totalEmissiveRadiance += diffuseColor.rgb * .34 + vec3(${gaya === 'kosmik' ? '1., .694, .352' : '1., .879, .672'}) * rm * (.10 + .30 * smoothstep(-.2, .9, normal.y)) + uCahaya * uDaya * .08 * smoothstep(.45, 0., vK.y);`
+          : gaya === 'kosmik' ? 'float tl = pow(1. - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0., 1.), 2.2); totalEmissiveRadiance += diffuseColor.rgb * (.55 + tl * 1.5) + uCahaya * uDaya * (.06 * smoothstep(.25, 0., vK.y) + .10 * tl);' : 'totalEmissiveRadiance += diffuseColor.rgb * .22 + uCahaya * uDaya * .10 * smoothstep(.25, 0., vK.y);');
     };
-    m.customProgramCacheKey = () => 'lengan-' + gaya;
+    m.onBeforeCompile = susun(false); m.customProgramCacheKey = () => 'lengan-' + gaya; const mb = this.bahanBaju = m.clone(); mb.color.set(warna.jubah || warna.lengan); mb.onBeforeCompile = susun(true); mb.customProgramCacheKey = () => 'lengan-badan-' + gaya;
     this.lengan = new THREE.Mesh(g, m); this.lengan.frustumCulled = false; this.lengan.name = 'lengan';
     this.kulit.add(this.lengan);
   }

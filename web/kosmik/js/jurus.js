@@ -72,7 +72,7 @@ export class Kosmik extends Kendali {
   constructor(G) {
     super(G); this.pilih = NO.aka; this.daya = 1; this.dingin = 0; this.wil = null;
     this.muatan = {}; for (const s of ['kanan', 'kiri']) { const a = {}; JURUS.forEach((j, i) => { const o = cakram(this.m, i, j.warna); o.visible = false; this.m.scene.add(o); a[j.id] = o; }); const orb = [cakram(this.m, NO.ao, AO), cakram(this.m, NO.aka, AKA)]; orb.forEach(o => { o.visible = false; this.m.scene.add(o); }); this.muatan[s] = { ...a, orb }; }
-    this._kubahEmas(); this._bilah();
+    this._kubahEmas(); this._bilah(); this.P.izinLepas = h => { const j = JURUS.find(q => q.segel === h.segel); return !j || !!this.gabung || h.isi >= j.min; };   // dorongan sebelum tenaganya cukup diabaikan, bukan membuang jurusnya
   }
   // kubah garis cahaya di sekeliling pemain, dan kelopak yang mengitarinya
   _kubahEmas() {

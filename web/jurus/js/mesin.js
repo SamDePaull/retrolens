@@ -11,9 +11,9 @@ import { Kota } from './kota.js';
 import { Efek } from './efek.js';
 
 export const MUTU = {
-  megah: { rumput: 78000, puing: 400, partikel: 1, bayangan: true, piksel: 1.35, msaa: 4, bloom: 1 },
-  sedang: { rumput: 42000, puing: 260, partikel: 0.65, bayangan: true, piksel: 1.15, msaa: 2, bloom: 1 },
-  hemat: { rumput: 16000, puing: 140, partikel: 0.35, bayangan: false, piksel: 0.85, msaa: 0, bloom: 1 },
+  megah: { rumput: 84000, puing: 400, partikel: 1, bayangan: true, piksel: 1.35, msaa: 4, bloom: 1 },
+  sedang: { rumput: 45000, puing: 260, partikel: 0.65, bayangan: true, piksel: 1.15, msaa: 2, bloom: 1 },
+  hemat: { rumput: 17500, puing: 140, partikel: 0.35, bayangan: false, piksel: 0.85, msaa: 0, bloom: 1 },
 };
 const AKHIR = {
   uniforms: { tDiffuse: { value: null }, uAsp: { value: 1.6 }, uT: { value: 0 }, uRiak: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uLensa: { value: Array.from({ length: 2 }, () => new THREE.Vector4()) }, uKilat: { value: new THREE.Vector4() }, uBentur: { value: 0 }, uWarnaB: { value: new THREE.Color('#fff') }, uVig: { value: 0.32 }, uAb: { value: 0 }, uSurya: { value: new THREE.Vector4() }, uWarnaS: { value: new THREE.Color() }, uGaris: { value: 0 }, uPudar: { value: 0 } },
@@ -63,7 +63,7 @@ export class Mesin {
   titikTanah(asal, arah, maks = 160) { let t = 2; const p = new THREE.Vector3(); for (let i = 0; i < 220; i++) { p.copy(asal).addScaledVector(arah, t); if (p.y < tinggi(p.x, p.z)) break; t += 0.5 + t * 0.012; if (t > maks) break; } return p; }
 
   _kamera(dt) {
-    const s = this.sudut, m = this.sudutMau, k = 1 - Math.exp(-dt * 3.2); m.yaw = Math.max(-0.55, Math.min(0.55, m.yaw)); m.pitch = Math.max(-0.30, Math.min(0.22, m.pitch)); s.yaw += (m.yaw - s.yaw) * k; s.pitch += (m.pitch - s.pitch) * k; this._campur += ((this.pandang === 2 ? 1 : 0) - this._campur) * (1 - Math.exp(-dt * 5)); const c = this._campur;
+    const s = this.sudut, m = this.sudutMau, k = 1 - Math.exp(-dt * 5), ky = 1 - Math.exp(-dt * 11); m.yaw = Math.max(-1.9, Math.min(1.9, m.yaw)); m.pitch = Math.max(-0.30, Math.min(0.22, m.pitch)); s.yaw += (m.yaw - s.yaw) * ky; s.pitch += (m.pitch - s.pitch) * k; this._campur += ((this.pandang === 2 ? 1 : 0) - this._campur) * (1 - Math.exp(-dt * 5)); const c = this._campur;
     const g = this.kurangiGerak ? this.guncang * 0.25 : this.guncang, t = this.nyata; this.guncang = Math.max(0, this.guncang - dt * (0.9 + this.guncang * 1.5)); const G = g * g;
     const ox = (Math.sin(t * 61) + Math.sin(t * 37 + 2)) * 0.5 * G, oy = (Math.sin(t * 53 + 1) + Math.sin(t * 41 + 4)) * 0.5 * G, nafas = Math.sin(t * 1.3) * 0.008;
     const cam = this.kamera; cam.rotation.set(s.pitch + oy * 0.035 - c * 0.045, s.yaw + ox * 0.035, ox * 0.03, 'YXZ'); const blk = _b.set(c * 0.72 + ox * 0.10, nafas + c * 0.42 + oy * 0.12, c * 2.55).applyAxisAngle(_y, s.yaw); cam.position.copy(this.pihak).add(blk);
@@ -77,7 +77,7 @@ export class Mesin {
   }
   langkah(dtN) {                                       // dtN = detik nyata
     dtN = Math.max(0, Math.min(dtN, 0.05)); this.nyata += dtN; if (this.lambatSisa > 0) { this.lambatSisa -= dtN; this.skalaMau = this.lambatK; } else this.skalaMau = 1; this.skala += (this.skalaMau - this.skala) * (1 - Math.exp(-dtN * 14)); const dt = this.jeda ? 0 : dtN * this.skala; this.waktu += dt;
-    this._kamera(dtN); for (const f of this.tiap) f(dt, dtN); this.kota.langkah(dt, this.waktu); this.dunia.langkah(dt, this.waktu); this.kota.uWil.value = this.dunia.u.uWilayah.value; this.efek.langkah(dt, this.waktu, this.kamera); this._pasca(dtN);
+    this._kamera(dtN); for (const f of this.tiap) f(dt, dtN); this.kota.langkah(dt, this.waktu); this.dunia.u.uHadap.value = -this.sudut.yaw; this.dunia.langkah(dt, this.waktu); this.kota.uWil.value = this.dunia.u.uWilayah.value; this.efek.langkah(dt, this.waktu, this.kamera); this._pasca(dtN);
   }
   gambar() { this.renderer.info.reset(); this.komposer.render(); }
   mulai() {

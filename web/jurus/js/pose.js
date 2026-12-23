@@ -84,7 +84,7 @@ export function kenali(P, lalu = null, lm = null, aspek = 4 / 3, cakar = false) 
   // cubit: jempol bertemu telunjuk / jari tengah yang belum menggulung ke telapak
   const jumpa = i => jrk(P[4], P[i]) / s;
   const jangkau = i => jrk(P[i], P[0]) / s;
-  const batas = lalu && lalu.cubit ? 0.56 : 0.42;
+  const batas = cakar ? (lalu && lalu.cubit ? 0.63 : 0.56) : lalu && lalu.cubit ? 0.56 : 0.42;   // cubitan longgar 0,55 ke bawah, cakar 0,62 ke atas
   const longgar = (lurus[1] + lurus[2] + lurus[3]) / 3;             // kepalan: tiga jari lain menggulung rapat; jentik: melengkung longgar
   const cubit = longgar > (lalu && lalu.cubit ? 0.68 : 0.72) && ((jumpa(8) < batas && jangkau(8) > 1.02) || (jumpa(12) < batas && jangkau(12) > 1.02 && !buka[0]));
   // silang: urutan ujung telunjuk & tengah bertukar terhadap pangkalnya
@@ -101,7 +101,7 @@ export function kenali(P, lalu = null, lm = null, aspek = 4 / 3, cakar = false) 
   let segel = 'lain';
   if (cakar && !cubit && bentukCakar(lurus, arah, jumpa(8), dariCakar)) segel = 'cakar';
   else if (cubit && g && m) segel = 'bulan';
-  else if (cubit && !(t && g)) segel = 'jentik';
+  else if (cubit && (cakar || !(t && g))) segel = 'jentik';
   else if (!t && g && m && k) segel = 'bulan';                      // telunjuk menekuk sendiri: jempol tertutup dari kamera
   else if (t && g && m && k) segel = 'telapak';
   else if (t && g && m && !k) segel = 'tiga';
@@ -115,8 +115,8 @@ export function kenali(P, lalu = null, lm = null, aspek = 4 / 3, cakar = false) 
 // Cakar = keempat jari sama-sama setengah menekuk, seperti menggenggam bola: di antara telapak (0,89 ke atas) dan kepalan (di bawah 0,64).
 function bentukCakar(lurus, arah, jempol, sudah) {
   const rata = (lurus[0] + lurus[1] + lurus[2] + lurus[3]) / 4, kecil = Math.min(...lurus), besar = Math.max(...lurus);
-  if (sudah) return rata > 0.58 && rata < 0.905 && kecil > 0.44 && besar < 0.97 && arah.filter(a => a > 0).length > 2 && jempol > 0.34;
-  return rata > 0.655 && rata < 0.87 && kecil > 0.55 && besar < 0.92 && besar - kecil < 0.25 && arah.filter(a => a > 0.15).length > 2 && jempol > 0.44;
+  if (sudah) return rata > 0.58 && rata < 0.905 && kecil > 0.44 && besar < 0.97 && arah.filter(a => a > 0).length > 2 && jempol > 0.50;
+  return rata > 0.655 && rata < 0.87 && kecil > 0.55 && besar < 0.92 && besar - kecil < 0.25 && arah.filter(a => a > 0.15).length > 2 && jempol > 0.58;
 }
 
 // Gambar kecil tangan (SVG) untuk panduan, dibuat dari pose yang sama dengan yang dikenali
