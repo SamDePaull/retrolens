@@ -18,7 +18,7 @@ export class Suara {
   // ---------------------------------------------------------------- rekaman: diunduh sejak awal, diurai sebelum pemain menyentuh apa pun
   _muat(isi) {
     const O = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!O) return Promise.resolve(); const urai = new O(1, 1, 44100);
-    const ambil = async (url, taruh) => { try { const r = await fetch(url); if (!r.ok) throw new Error(r.status); const d = await r.arrayBuffer(); taruh(await new Promise((ya, tidak) => urai.decodeAudioData(d, ya, tidak))); } catch (e) { console.warn('Rekaman dilewati:', url, e?.message || e); } };
+    const ambil = async (url, taruh) => { for (let coba = 1; ; coba++) try { const r = await fetch(url); if (!r.ok) throw new Error(r.status); const d = await r.arrayBuffer(); return taruh(await new Promise((ya, tidak) => urai.decodeAudioData(d, ya, tidak))); } catch (e) { if (coba === 3 || e?.message === '404') return console.warn('Rekaman dilewati:', url, e?.message || e); await new Promise(r => setTimeout(r, coba * 700)); } };   // server kadang menolak sesaat
     const kerja = []; for (const P of [BERSAMA, isi]) for (const [n, banyak] of Object.entries(P.efek || {})) for (let i = 1; i <= banyak; i++) kerja.push(ambil(`${P.folder}${n}${i}.mp3`, b => (this.rekam[n] ||= []).push(b)));
     for (const k of Object.keys(this.teksSeru)) kerja.push(ambil(`${isi.folder}seru/${k}.mp3`, b => { this.seru[k] = b; })); return Promise.all(kerja);
   }
