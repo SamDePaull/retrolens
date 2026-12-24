@@ -41,7 +41,7 @@ export class Mesin {
     const r = this.renderer; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.92; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false;
     this.scene = new THREE.Scene(); this.kamera = new THREE.PerspectiveCamera(60, 1.6, 0.05, 900); this.scene.add(this.kamera);
     this.dunia = new Dunia(this.scene, tema, Q); this.efek = new Efek(this.scene, this.dunia, Q); this.kota = new Kota(RAPIER, this.dunia, this.scene, tema, Q);
-    this.pihak = new THREE.Vector3(0, tinggi(0, 2) + 1.72, 2); this.sudut = { yaw: 0, pitch: -0.055 }; this.sudutMau = { yaw: 0, pitch: -0.055 }; this.pandang = 1; this._campur = 0;
+    this.pihak = new THREE.Vector3(0, tinggi(0, 2) + 1.72, 2); this.sudut = { yaw: 0, pitch: -0.055 }; this.sudutMau = { yaw: 0, pitch: -0.055 }; this.pandang = 1; this._campur = 0; this.batasPitch = [-0.30, 0.22]; this.wSudut = 0;
     this.guncang = 0; this.fovDorong = 0; this.lambatSisa = 0; this.lambatK = 1; this.skala = 1; this.skalaMau = 1; this.waktu = 0; this.nyata = 0; this.bentur = 0; this.garis = 0; this.tiap = []; this.jeda = false; this.lensa = []; this.gelap = 0; this.gelapMau = 0; this.kurangiGerak = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this._komposer(); addEventListener('resize', () => this.ukur()); this.ukur();
   }
@@ -64,7 +64,7 @@ export class Mesin {
   titikTanah(asal, arah, maks = 160) { let t = 2; const p = new THREE.Vector3(); for (let i = 0; i < 220; i++) { p.copy(asal).addScaledVector(arah, t); if (p.y < tinggi(p.x, p.z)) break; t += 0.5 + t * 0.012; if (t > maks) break; } return p; }
 
   _kamera(dt) {
-    const s = this.sudut, m = this.sudutMau, v = this.vSudut ||= {}; m.yaw = Math.max(-1.9, Math.min(1.9, m.yaw)); m.pitch = Math.max(-0.30, Math.min(0.22, m.pitch)); s.yaw = pegas(v, 'yaw', s.yaw, m.yaw, 18, dt); s.pitch = pegas(v, 'pitch', s.pitch, m.pitch, 11, dt); this._campur = pegas(v, 'campur', this._campur, this.pandang === 2 ? 1 : 0, 8, dt); const c = this._campur;
+    const s = this.sudut, m = this.sudutMau, v = this.vSudut ||= {}; m.yaw = Math.max(-1.9, Math.min(1.9, m.yaw)); m.pitch = Math.max(this.batasPitch[0], Math.min(this.batasPitch[1], m.pitch)); this._wS = (this._wS || 18) + ((this.wSudut || 18) - (this._wS || 18)) * (1 - Math.exp(-dt * 6)); const wy = Math.max(this.wSudut || 0, this._wS); s.yaw = pegas(v, 'yaw', s.yaw, m.yaw, wy, dt); s.pitch = pegas(v, 'pitch', s.pitch, m.pitch, this.wSudut || Math.max(11, wy - 7), dt); this._campur = pegas(v, 'campur', this._campur, this.pandang === 2 ? 1 : 0, 8, dt); const c = this._campur;
     const g = this.kurangiGerak ? this.guncang * 0.25 : this.guncang, t = this.nyata; this.guncang = Math.max(0, this.guncang - dt * (0.9 + this.guncang * 1.5)); const G = this._goncang = (this._goncang || 0) + (g * g - (this._goncang || 0)) * (1 - Math.exp(-dt * 26));
     const ox = (Math.sin(t * 43) + Math.sin(t * 27 + 2)) * 0.5 * G, oy = (Math.sin(t * 38 + 1) + Math.sin(t * 29 + 4)) * 0.5 * G, nafas = Math.sin(t * 1.3) * 0.008;
     const cam = this.kamera; cam.rotation.set(s.pitch + oy * 0.035 - c * 0.045, s.yaw + ox * 0.035, ox * 0.03, 'YXZ'); const blk = _b.set(c * 0.72 + ox * 0.10, nafas + c * 0.42 + oy * 0.12, c * 2.55).applyAxisAngle(_y, s.yaw); cam.position.copy(this.pihak).add(blk);

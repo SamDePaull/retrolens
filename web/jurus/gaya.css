@@ -136,7 +136,12 @@ body[data-keadaan=menu] #pratinjau{opacity:1;visibility:visible}
 .bidik.kurang .isi{opacity:.45}
 .bidik .titik{fill:var(--gading)}
 .bidik .toleh{stroke:var(--gading);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:0;transition:opacity .15s,transform .15s}
-.bidik.lihat .toleh{opacity:.6}
+.bidik.lihat :is(.toleh.a,.toleh.b){opacity:.6}
+.bidik.geser .toleh{opacity:.55}
+.bidik.geser :is(.isi,.alas){opacity:0}
+.bidik.geser .titik{r:5px}
+.bidik.geser-kiri .toleh.a,.bidik.geser-kanan .toleh.b,.bidik.geser-atas .toleh.c,.bidik.geser-bawah .toleh.d{opacity:1;stroke-width:5.5}
+.bidik.geser-kiri .toleh.a{transform:translateX(-6px)}.bidik.geser-kanan .toleh.b{transform:translateX(6px)}.bidik.geser-atas .toleh.c{transform:translateY(-6px)}.bidik.geser-bawah .toleh.d{transform:translateY(6px)}
 .bidik.lihat .alas{opacity:.3}
 .bidik.ke-kiri .toleh.a,.bidik.ke-kanan .toleh.b{opacity:1;stroke-width:5}
 .bidik.ke-kiri .toleh.a{transform:translateX(-5px)}

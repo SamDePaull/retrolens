@@ -1,4 +1,4 @@
-// Lengan baju orang ketiga: satu tabung kain dari manset sampai bahu yang menekuk halus di siku. Bentuknya dihitung ulang tiap frame.
+// Lengan baju: satu tabung kain dari manset sampai bahu yang menekuk halus di siku, dipakai di kedua sudut pandang. Bentuknya dihitung ulang tiap frame.
 import * as THREE from 'three';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), halus = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -18,11 +18,11 @@ export class LenganBaju {
     const t = (d - l1 + r) / (2 * r), a = (1 - t) * (1 - t), b = 2 * t * (1 - t), c = t * t, ka = 1 - r / l1, kc = r / l2; return keluar.set(0, 0, 0).addScaledVector(W, a * (1 - ka)).addScaledVector(E, a * ka + b + c * (1 - kc)).addScaledVector(S, c * kc);
   }
   _jari(d, j, sk, tekuk) {                             // d = jarak dari manset, j = jarak ke siku
-    const k = this.gaya === 'kosmik', manset = (k ? 0.0385 : 0.041) * sk, v = d / (0.34 * sk), kembung = k ? halus(0.145, 0.235, v) : halus(0, 0.6, v), s = Math.max(0, -j) / 0.28;
+    const k = this.gaya === 'kosmik', manset = (k ? 0.0365 : 0.0395) * sk, v = d / (0.34 * sk), kembung = k ? halus(0.145, 0.235, v) : halus(0, 0.6, v), s = Math.max(0, -j) / 0.28;
     return manset + kembung * ((k ? 0.066 : 0.060) - manset) + (k ? 0.012 * Math.exp(-Math.pow((v - 0.27) / 0.08, 2)) : 0) + halus(-0.06, 0.10, -j) * 0.008 + Math.min(1, s) * (k ? 0.011 : 0.011) + tekuk * 0.006 * Math.exp(-j * j / 0.004);
   }
   atur(S, E, W, punggung, sk) {
-    const g = this.mesh.geometry, P = g.attributes.position, Nn = g.attributes.normal, U = g.attributes.uv, { p, pl, T, N, X } = this, l1 = W.distanceTo(E), l2 = E.distanceTo(S), r = Math.min(0.095, l1 * 0.42, l2 * 0.42), d0 = 0.040 * sk, D = l1 + l2 - d0, k = this.gaya === 'kosmik', panjang = 0.34 * sk;
+    const g = this.mesh.geometry, P = g.attributes.position, Nn = g.attributes.normal, U = g.attributes.uv, { p, pl, T, N, X } = this, l1 = W.distanceTo(E), l2 = E.distanceTo(S), r = Math.min(0.095, l1 * 0.42, l2 * 0.42), d0 = 0.019 * sk, D = l1 + l2 - d0, k = this.gaya === 'kosmik', panjang = 0.34 * sk;
     const tekuk = Math.max(0, 1 - Math.abs(T.subVectors(E, W).normalize().dot(X.subVectors(S, E).normalize()))), beku = (Math.ceil(13 * (l1 - d0) / panjang - 0.5) + 0.5) / 13; T.subVectors(E, W).normalize(); N.copy(punggung).addScaledVector(T, -punggung.dot(T)); if (N.lengthSq() < 1e-4) N.set(0, 1, 0).addScaledVector(T, -T.y); N.normalize(); this._titik(d0 - 0.004, W, E, S, l1, l2, r, pl); let rl = this._jari(0, l1, sk, tekuk);
     for (let j = 0; j <= RUAS; j++) {
       const t = j / RUAS, d = D * (t < 0.4 ? t * 0.75 : 0.3 + (t - 0.4) * (0.7 / 0.6)), js = l1 - d0 - d; this._titik(d0 + d, W, E, S, l1, l2, r, p); T.subVectors(p, pl); const pj = T.length() || 1e-4; T.divideScalar(pj); N.addScaledVector(T, -N.dot(T)).normalize(); X.crossVectors(N, T).multiplyScalar(this.cermin);

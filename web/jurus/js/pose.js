@@ -22,6 +22,7 @@ export const POSE = {
   bulan: { j: J_CUBIT, f: [[-3, 46, 62, 34, 0], LURUS(0), LURUS(8), LURUS(17)] },
   tanduk: { j: J_TUTUP, f: [LURUS(-6), TEKUK, TEKUK, LURUS(12)] },
   tiga: { j: J_TUTUP, f: [LURUS(-10), LURUS(0), LURUS(9), TEKUK] },
+  geser: { j: J_LUAR, f: [TEKUK, TEKUK, TEKUK, LURUS(20)] },      // jempol dan kelingking: gestur khusus menggeser pandangan
 };
 POSE.mekar = POSE.telapak;                                        // dua telapak terbuka bersamaan
 
@@ -102,8 +103,11 @@ export function kenali(P, lalu = null, lm = null, aspek = 4 / 3, mudah = false) 
   }
   const silang = beda < (lalu && lalu.segel === 'silang' ? 0.235 : 0.19);   // V sungguhan 0,27 ke atas; silang atau rapat di bawah 0,2
   const [t, g, m, k] = buka;
+  // gestur kamera: ujung kelingking menjulur jauh melewati tiga jari lain (foto asli: 0,26-1,1; bentuk lain di bawah 0,11). Jempol boleh ikut, boleh tidak
+  const kl = jangkau(20) - Math.max(jangkau(8), jangkau(12), jangkau(16));
   let segel = 'lain';
-  if (cubit && g && m) segel = 'bulan';
+  if (k && kl > (lalu && lalu.segel === 'geser' ? 0.12 : 0.25)) segel = 'geser';
+  else if (cubit && g && m) segel = 'bulan';
   else if (cubit && (mudah || !(t && g))) segel = 'jentik';
   else if (!t && g && m && k) segel = 'bulan';                      // telunjuk menekuk sendiri: jempol tertutup dari kamera
   else if (t && g && m && k) segel = 'telapak';
@@ -112,7 +116,7 @@ export function kenali(P, lalu = null, lm = null, aspek = 4 / 3, mudah = false) 
   else if (t && !g && !m && k) segel = 'tanduk';
   else if (t && !g && !m && !k) segel = 'telunjuk';
   else if (!t && !g && !m && !k) segel = 'kepal';
-  return { segel, buka, cubit, beda, lurus, s };
+  return { segel, buka, cubit, beda, lurus, s, kl };
 }
 
 // Gambar kecil tangan (SVG) untuk panduan, dibuat dari pose yang sama dengan yang dikenali

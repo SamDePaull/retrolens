@@ -122,9 +122,11 @@ function bentukTangan(sel = 0.0026) {               // surface nets: isi grid ja
 
 const VERT_KEPALA = /* glsl */`
   attribute vec4 aTulang, aBobot, aJari;
-  uniform mat4 uTulang[${TULANG}];
+  uniform mat4 uTulang[${TULANG}], uLengan;
   varying vec3 vRest, vNRest; varying vec4 vJari;
   mat4 tulang() { return uTulang[int(aTulang.x)] * aBobot.x + uTulang[int(aTulang.y)] * aBobot.y + uTulang[int(aTulang.z)] * aBobot.z + uTulang[int(aTulang.w)] * aBobot.w; }
+  // di bawah pergelangan kulit mengikuti lengan bawah, bukan telapak, supaya selalu masuk ke lengan jaket semiring apa pun tangannya
+  mat4 pergelangan(mat4 m, float y) { float w = smoothstep(.014, -.028, y); return m * (1. - w) + uLengan * w; }
 `;
 const FRAG_UMUM = /* glsl */`
   varying vec3 vRest, vNRest; varying vec4 vJari;
@@ -137,7 +139,7 @@ const FRAG_UMUM = /* glsl */`
 // Dua gaya. Tiap gaya mengisi: warna (vec3), kasar, logam, tato (0..1 = garis yang menyala)
 const GAYA = {
   kosmik: /* glsl */`
-    if (vRest.y < -uPotong) discard;                    // orang ketiga: sisanya digantikan lengan hoodie
+    if (vRest.y < -uPotong) discard;                    // sisanya tertutup lengan hoodie
     float punggung = smoothstep(.05, .45, vNRest.z), jariA = step(.5, vJari.w), al = vJari.y;
     // sarung tangan tanpa ujung jari: kain sampai ruas pertama
     float batas = vJari.x < .5 ? .52 : .40;
@@ -204,13 +206,13 @@ export class Tangan3D {
     this.kulit = new THREE.Group();                 // dicermin untuk tangan kiri
     if (sisi === 'kiri') this.kulit.scale.x = -1;
     this.grup.add(this.kulit);
-    this.u = { uTulang: { value: Array.from({ length: TULANG }, () => new THREE.Matrix4()) }, uDaya: { value: 0 }, uWaktu: { value: 0 }, uKilap: { value: 0 },
-      uCahaya: { value: new THREE.Color(warna.cahaya) }, uKulit: { value: new THREE.Color(warna.kulit) }, uKain: { value: new THREE.Color(warna.kain) }, uTepi: { value: new THREE.Color(warna.tepi) }, uLogo: { value: logo }, uBalik: { value: sisi === 'kiri' ? -1 : 1 }, uPotong: { value: 1 } };
+    this.u = { uTulang: { value: Array.from({ length: TULANG }, () => new THREE.Matrix4()) }, uLengan: { value: new THREE.Matrix4() }, uDaya: { value: 0 }, uWaktu: { value: 0 }, uKilap: { value: 0 },
+      uCahaya: { value: new THREE.Color(warna.cahaya) }, uKulit: { value: new THREE.Color(warna.kulit) }, uKain: { value: new THREE.Color(warna.kain) }, uTepi: { value: new THREE.Color(warna.tepi) }, uLogo: { value: logo }, uBalik: { value: sisi === 'kiri' ? -1 : 1 }, uPotong: { value: 0.062 } };
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0 });
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.u);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + VERT_KEPALA)
-        .replace('#include <beginnormal_vertex>', 'mat4 mT = tulang(); vRest = position; vNRest = normal; vJari = aJari; vec3 objectNormal = normalize(mat3(mT) * normal);')
+        .replace('#include <beginnormal_vertex>', 'mat4 mT = pergelangan(tulang(), position.y); vRest = position; vNRest = normal; vJari = aJari; vec3 objectNormal = normalize(mat3(mT) * normal);')
         .replace('#include <begin_vertex>', 'vec3 transformed = (mT * vec4(position, 1.)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + FRAG_UMUM)
         .replace('#include <color_fragment>', `vec3 warna = uKulit; float kasar = .6, logam = 0., tato = 0., logo = 0.; ${GAYA[gaya]} diffuseColor.rgb = warna;`)
@@ -233,18 +235,8 @@ export class Tangan3D {
     this.atur(titikPose(POSE.santai));
   }
 
+  // bahan lengan baju; bentuknya tabung yang menekuk di lengan.js. bahanDepan = pandangan pertama, bahanBaju = orang ketiga
   _lengan(gaya, warna) {
-    // lengan baju: kerucut lembut dengan lipatan, dari pergelangan ke arah siku
-    const seg = gaya === 'kosmik' ? 40 : 28, bar = gaya === 'kosmik' ? 30 : 14, pos = [], idx = [], uv = [];
-    for (let j = 0; j <= bar; j++) for (let i = 0; i <= seg; i++) {
-      const t = j / bar, a = i / seg * Math.PI * 2;
-      // hoodie: manset rib yang pas di pergelangan, lalu kain menggembung dan berlipat di atasnya
-      const kb = halus(0.15, 0.27, t), r = gaya === 'kosmik' ? 0.0385 + kb * (0.025 + 0.012 * t) + kb * (Math.sin(t * 34 + Math.sin(a * 2) * 1.6) * 0.0030 * (1 - t * 0.6) + Math.sin(a * 4 + t * 11) * 0.0020)
-        : 0.041 + t * 0.022 + Math.sin(a * 5 + t * 9) * 0.0022 * (0.3 + t) + Math.sin(a * 3 - t * 5) * 0.0018;
-      pos.push(Math.cos(a) * r, -0.040 - t * 0.34, Math.sin(a) * r * 0.86); uv.push(i / seg, t);
-      if (j < bar && i < seg) { const k = j * (seg + 1) + i; idx.push(k, k + 1, k + seg + 1, k + 1, k + seg + 2, k + seg + 1); }
-    }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     const m = new THREE.MeshStandardMaterial({ color: warna.lengan, roughness: 0.92, side: THREE.DoubleSide });
     const susun = badan => s => {                       // badan = lengan orang ketiga, cahayanya disamakan dengan kain badan
       s.uniforms.uLogo = this.u.uLogo; s.uniforms.uBalik = this.u.uBalik; s.uniforms.uTepi = this.u.uTepi; s.uniforms.uCahaya = this.u.uCahaya; s.uniforms.uDaya = this.u.uDaya;
@@ -257,9 +249,7 @@ export class Tangan3D {
         .replace('#include <emissivemap_fragment>', badan ? `float rm = pow(1. - clamp(abs(dot(normal, normalize(vViewPosition))), 0., 1.), 2.4); totalEmissiveRadiance += diffuseColor.rgb * .34 + vec3(${gaya === 'kosmik' ? '1., .694, .352' : '1., .879, .672'}) * rm * (.10 + .30 * smoothstep(-.2, .9, normal.y)) + uCahaya * uDaya * .08 * smoothstep(.45, 0., vK.y);`
           : gaya === 'kosmik' ? 'float tl = pow(1. - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0., 1.), 2.2); totalEmissiveRadiance += diffuseColor.rgb * (.55 + tl * 1.5) + uCahaya * uDaya * (.06 * smoothstep(.25, 0., vK.y) + .10 * tl);' : 'totalEmissiveRadiance += diffuseColor.rgb * .22 + uCahaya * uDaya * .10 * smoothstep(.25, 0., vK.y);');
     };
-    m.onBeforeCompile = susun(false); m.customProgramCacheKey = () => 'lengan-' + gaya; const mb = this.bahanBaju = m.clone(); mb.color.set(warna.jubah || warna.lengan); mb.onBeforeCompile = susun(true); mb.customProgramCacheKey = () => 'lengan-badan-' + gaya;
-    this.lengan = new THREE.Mesh(g, m); this.lengan.frustumCulled = false; this.lengan.name = 'lengan';
-    this.kulit.add(this.lengan);
+    m.onBeforeCompile = susun(false); m.customProgramCacheKey = () => 'lengan-' + gaya; this.bahanDepan = m; const mb = this.bahanBaju = m.clone(); mb.color.set(warna.jubah || warna.lengan); mb.onBeforeCompile = susun(true); mb.customProgramCacheKey = () => 'lengan-badan-' + gaya;
   }
 
   // kerangka tiap tulang (posisi pangkal + arah) dari 21 titik; panjang ruas selalu tetap supaya bentuk tangan rapi
@@ -297,10 +287,12 @@ export class Tangan3D {
     });
     this._rangka(P).forEach((M, i) => this.u.uTulang.value[i].multiplyMatrices(M, this.balik[i]));
     for (let i = 0; i < 21; i++) this.sendi[i].copy(P[i]).setX(P[i].x * m);
-    // lengan baju mengikuti pergelangan, tapi condong ke siku (bawah-luar)
-    const q = this._qLengan || (this._qLengan = new THREE.Quaternion());
-    const arah = Y.clone().multiplyScalar(0.55).add(V(-0.32, 0.72, 0.0)).normalize();
-    if (!this.lenganBebas) { q.setFromUnitVectors(V(0, 1, 0), arah); this.lengan.quaternion.copy(q); this.lengan.position.set(0, 0, 0); }
-    this.arah.copy(Y).setX(Y.x * m);
+    this.arah.copy(Y).setX(Y.x * m); this._X = X; this._T0 = T0; this.lenganKe(_l.copy(this.arah).negate());
+  }
+  // arah = dari pergelangan ke siku, dalam ruang grup. Pangkal tangan diputar searah lengan bawah tanpa ikut terpuntir
+  lenganKe(arah) {
+    const Y = V(-arah.x * (this.sisi === 'kiri' ? -1 : 1), -arah.y, -arah.z).normalize(), X = V().copy(this._X).addScaledVector(Y, -this._X.dot(Y)); if (X.lengthSq() < 1e-3) X.set(1, 0, 0).addScaledVector(Y, -Y.x); X.normalize();
+    this.u.uLengan.value.makeBasis(X, Y, V().crossVectors(X, Y)).multiply(this._T0);
   }
 }
+const _l = new THREE.Vector3();

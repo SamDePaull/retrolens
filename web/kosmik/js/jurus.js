@@ -105,7 +105,7 @@ export class Kosmik extends Kendali {
   batal() { this.P.tikus.tahan = null; for (const h of Object.values(this.P.tangan)) { h.segel = null; h.tunda = 0.3; } this.S.main('batal'); }
 
 
-  bersih() { this.S.diam(); this.redup = null; this.m.dunia.terangkan(); Object.assign(this.kb, { k: 0, tr: 0, kn: 0, tahan: 0 }); this.kubah.visible = false; this.kelopak.kosongkan(); this.kelopak.kirim(); this.P.poseKiri = null; for (const m of Object.values(this.muatan)) { for (const j of JURUS) m[j.id].visible = false; m.orb.forEach(o => { o.visible = false; }); } this.hentikanAktif(); this.m.lensa = []; this.wil = null; this.m.dunia.u.uWilayah.value = 0; this.K.w.gravity = { x: 0, y: -15, z: 0 }; for (const s of this.m.dunia.u.uSedot.value) s.w = 0; for (const h of Object.values(this.P.tangan)) h.isi = 0; this.P.tikus.tahan = null; this.G.kunciHal = null; this.tangkapan = null; }
+  bersih() { this.baruLepas = false; this.S.diam(); this.redup = null; this.m.dunia.terangkan(); Object.assign(this.kb, { k: 0, tr: 0, kn: 0, tahan: 0 }); this.kubah.visible = false; this.kelopak.kosongkan(); this.kelopak.kirim(); this.P.poseKiri = null; for (const m of Object.values(this.muatan)) { for (const j of JURUS) m[j.id].visible = false; m.orb.forEach(o => { o.visible = false; }); } this.hentikanAktif(); this.m.lensa = []; this.wil = null; this.m.dunia.u.uWilayah.value = 0; this.K.w.gravity = { x: 0, y: -15, z: 0 }; for (const s of this.m.dunia.u.uSedot.value) s.w = 0; for (const h of Object.values(this.P.tangan)) h.isi = 0; this.P.tikus.tahan = null; this.G.kunciHal = null; this.tangkapan = null; }
 
   langkah(dt, dtN) {
     const { kanan, kiri } = this.P.tangan, boleh = this.boleh; this.P.sembunyiKiri = false; this.dingin = Math.max(0, this.dingin - dt); this.m.lensa = this.m.lensa.filter(l => !l.tangan); if (!boleh) { this.P.tikus.tahan = null; }
@@ -145,7 +145,7 @@ export class Kosmik extends Kendali {
   _rapal(j, h) { this.sisiRapal = h ? h.sisi : null; this.S.ucap(j.rapal, true); if (j.rapal === 'mantra') { this.G.petunjuk(MANTRA, 4.2); this.mantra = true; } }
   _hentiRapal() { this.S.hentiRapal(); this.sisiRapal = null; if (this.mantra) { this.mantra = false; this.G._tP = Math.min(this.G._tP, 0.01); } }
   _lepas(j, h, isi, kali) {
-    this.hitungan[j.id] = (this.hitungan[j.id] || 0) + 1; const T = this.sasaran(h), sebab = { n: 0, id: j.id }; h.model.u.uKilap.value = 1; if (j.id !== 'mugen') { this.S.ucap(j.seru); this.G.spanduk(j, `${j.baca} · ${j.inggris}`, j.warna); if (j.rapal === 'mantra') { this.mantra = false; this.G._tP = 0.01; } } this.redup = { k: 0.45 + 0.53 * isi, warna: j.langit || j.warna, t: j.gelap * (0.5 + 0.5 * isi) }; this.m.fovDorong = j.id === 'murasaki' ? 14 : 6; this.m.getar(0.3); this['_' + j.id](h, T, isi, kali, sebab);
+    this.baruLepas = true; this.hitungan[j.id] = (this.hitungan[j.id] || 0) + 1; const T = this.sasaran(h), sebab = { n: 0, id: j.id }; h.model.u.uKilap.value = 1; if (j.id !== 'mugen') { this.S.ucap(j.seru); this.G.spanduk(j, `${j.baca} · ${j.inggris}`, j.warna); if (j.rapal === 'mantra') { this.mantra = false; this.G._tP = 0.01; } } this.redup = { k: 0.45 + 0.53 * isi, warna: j.langit || j.warna, t: j.gelap * (0.5 + 0.5 * isi) }; this.m.fovDorong = j.id === 'murasaki' ? 14 : 6; this.m.getar(0.3); this['_' + j.id](h, T, isi, kali, sebab);
   }
 
   _ao(h, T, isi, kali, sebab) {
