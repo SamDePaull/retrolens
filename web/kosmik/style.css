@@ -1,4 +1,13 @@
 :root{--tinta:#0b1716;--gading:#f6ecd4;--aksen:#ffb054;--bintang:#ffcf63;--bahaya:#ff7a5c;--tepi:rgba(246,236,212,.30);--kaca:rgba(11,23,22,.52);--kaca2:rgba(35,66,62,.80);--kaca3:rgba(11,23,22,.74);--tirai:rgba(9,20,19,.90);--bayang:rgba(9,20,19,.72);--bayang2:rgba(9,20,19,.85);--sudut:4px;--tajuk:"Shippori Mincho B1","Hiragino Mincho ProN",Georgia,serif;--tebal:800;--badan:"Zen Kaku Gothic New","M PLUS 1p","Hiragino Sans",system-ui,sans-serif;--sela:#0b1716}
-#bilah button small{display:block;font:500 11.5px/1.2 var(--badan);opacity:.82}
+#tulisan{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#spanduk{clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#bilah{gap:clamp(3px,.5vw,8px)}
+#bilah button{width:clamp(56px,6.7vw,96px);padding:7px 3px 12px}
+#bilah button svg{height:clamp(32px,5.4vmin,50px)}
+#bilah button span{font-size:12.5px}
+#bilah button small{display:block;font:500 11px/1.2 var(--badan);opacity:.82}
 #bilah button.nyala small{opacity:1}
-@media(max-width:640px){#bilah{gap:3px;padding-inline:6px}#bilah button{padding-inline:2px}#bilah button span{font-size:11.5px;hyphens:none}#bilah button small{display:none}}
+@media(max-width:1480px){#pratinjau{bottom:clamp(116px,17vmin,150px)}}
+@media(max-width:1100px){#bilah button small{display:none}#bilah button span{font-size:11.5px;hyphens:auto}}
+@media(max-width:760px) and (min-height:521px){#bilah{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding-inline:6px}#bilah button{width:auto;padding:4px 2px 9px}#bilah button svg{height:30px}#bilah button span{font-size:11.5px;hyphens:none}#bilah button kbd{display:none}#gerak{bottom:176px}#petunjuk{bottom:164px;width:calc(100vw - 158px)}#pratinjau{bottom:158px;width:112px}}
+@media(max-height:520px){#bilah button{width:clamp(48px,7.4vw,84px);padding:3px 2px 9px}#bilah button svg{height:26px}#bilah button span{font-size:10.5px;line-height:1.05}#bilah button kbd,#bilah button small{display:none}#gerak{bottom:84px}#petunjuk{bottom:78px}#pratinjau{bottom:78px;width:104px}}

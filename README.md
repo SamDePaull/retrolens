@@ -315,22 +315,32 @@ Jadi robot raksasa yang meniru gerak badanmu lewat kamera. Lindungi kota dari ro
 Pertama kali butuh internet untuk mengunduh three.js, Rapier & MediaPipe; kamera tetap diproses di komputer sendiri.
 
 ### TANGAN KOSMIK (game pendekar penyihir 3D, versi web)
-Berdiri di padang rumput senja, bentuk segel dengan jari di depan kamera, isi tenaganya, lalu dorong tangan untuk meruntuhkan pagoda, menara, benteng, dan pulau melayang. Bangunan pecah per potongan dengan fisika 3D (three.js + Rapier). Mode TANTANGAN (latihan + 9 babak dengan waktu dan bintang) dan BEBAS (bangunan tumbuh lagi). Babak Nusantara terbuka sejak awal: Gedung DPR/MPR, dapur SPPG Badan Gizi Nasional, dan Koperasi Merah Putih (nama hanya latar khayalan, tanpa lambang resmi). Sudut pandang bisa dari mata atau dari belakang bahu. Tiap jurus diserukan dalam bahasa Jepang dengan kanji besar di layar, dan efeknya memakai rekaman yang ditumpuk dengan suara buatan browser (rekaman dan seruan: `web/jurus/suara/`, `web/kosmik/suara/`, `web/ninja/suara/`, dibuat dengan ElevenLabs).
+Berdiri di padang senja, bentuk segel dengan jari di depan kamera, isi tenaganya, lalu lepaskan satu dari sepuluh jurus untuk meruntuhkan pagoda, benteng, pulau melayang, dan gedung tinggi. Bangunan pecah per potongan dengan fisika 3D (three.js + Rapier), dan pemainnya bisa berjalan, terbang menembus awan, lalu mendarat di atap gedung. Mode TANTANGAN (dua latihan + 9 babak dengan waktu dan bintang) dan BEBAS (bangunan tumbuh lagi). Babak Nusantara terbuka sejak awal: Gedung DPR/MPR, dapur SPPG Badan Gizi Nasional, dan Koperasi Merah Putih (nama hanya latar khayalan, tanpa lambang resmi). Tiap jurus diserukan dalam bahasa Jepang dengan kanji bergaya anime di layar, dan efeknya memakai rekaman yang ditumpuk dengan suara buatan browser (dibuat dengan ElevenLabs, ada di `web/kosmik/suara/` dan `web/kosmik/jurus/suara/`).
 
 ```bash
 ./retrolens.sh web kosmik   # atau ./retrolens.sh web lalu pilih 4; alamatnya http://localhost:8765/web/kosmik/
 ```
 
-| Segel | Jurus | Seruan |
-|---|---|---|
-| Satu telapak terbuka, ditahan diam satu detik | **Infinity (Mugen)**: puing berhenti dan melayang di depanmu, dorong untuk melempar semuanya | 無下限呪術「無限」, Mukagen Jujutsu: Mugen |
-| Kepalan tangan, buka untuk melepas | **Blue (Ao)**: pusaran biru yang menarik semuanya ke satu titik, lalu meledak | 術式順転「蒼」, Jutsushiki Junten: Ao |
-| Telunjuk saja | **Red (Aka)**: cahaya merah yang menolak dan meledak di sasaran, paling cepat | 術式反転「赫」, Jutsushiki Hanten: Aka |
-| Ujung jempol bertemu telunjuk | **Hollow Purple (Murasaki)**: jentikkan, apa pun di garis lurus lenyap | 虚式「茈」, Kyoshiki: Murasaki |
-| Telunjuk + jari tengah disilangkan | **Unlimited Void (Muryōkūsho)**: langit menjadi ruang tanpa batas, bintang jatuh mengikuti bidikan | 領域展開「無量空処」, Ryōiki Tenkai: Muryōkūsho |
-| Kedua telapak terbuka, sama tinggi | **Falling Blossom Emotion**: kubah emas menangkis puing, lalu kelopaknya mencari bangunan terdekat | 秘伝「落花の情」, Hiden: Rakka no Jō |
+| Tombol | Segel | Jurus | Seruan |
+|---|---|---|---|
+| `1` | Satu telapak terbuka, tahan diam sebentar, lalu dorong | **Infinity (Mugen)**: puing berhenti dan melayang di depanmu, lalu terlempar semuanya | 無下限呪術「無限」, Mukagen Jujutsu: Mugen |
+| `2` | Kepalan tangan, lalu buka genggamannya | **Blue (Ao)**: pusaran biru menarik semuanya ke satu titik, lalu meledak | 術式順転「蒼」, Jutsushiki Junten: Ao |
+| `3` | Telunjuk saja, lalu dorong | **Red (Aka)**: cahaya merah yang menolak dan meledak di sasaran | 術式反転「赫」, Jutsushiki Hanten: Aka |
+| `4` | Ujung jempol bertemu telunjuk, lalu jentikkan | **Hollow Purple (Murasaki)**: bola ungu raksasa menyusur tanah, menggali parit, dan melenyapkan apa pun yang dilewatinya | 虚式「茈」, Kyoshiki: Murasaki |
+| `5` | Telunjuk dan jari tengah disilangkan, tahan | **Unlimited Void (Muryōkūsho)**: langit menjadi ruang tanpa batas, bintang jatuh mengikuti bidikan, lalu langitnya pecah | 領域展開「無量空処」, Ryōiki Tenkai: Muryōkūsho |
+| `6` | Kedua telapak terbuka bersamaan, lalu dorong | **Falling Blossom Emotion**: kubah emas menangkis puing, lalu kelopaknya mencari bangunan terdekat | 秘伝「落花の情」, Hiden: Rakka no Jō |
+| `7` | Telunjuk dan jari tengah seperti huruf V, sapukan seperti menarik garis, lalu berhenti sebentar | **Ratio**: garisnya diukur di layar, lalu semua yang dilewatinya terbelah di titik 7 : 3 | 十劃呪法, Tōkaku Juhō |
+| `8` | Kedua tangan mengepal sama tinggi, hantamkan ke depan | **Black Flash (Kokusen)**: petir hitam, waktu membeku sekejap, baru hentakannya datang | 黒閃, Kokusen |
+| `9` | Telunjuk, jari tengah, dan jari manis, lalu dorong | **Meteor**: batu raksasa menembus awan dan meninggalkan kawah (jeda 6 detik) | 極ノ番「隕」, Goku no Ban: In |
+| `0` | Dua jari di kedua tangan sekaligus, tahan | **Malevolent Shrine (Fukuma Mizushi)**: kuil raksasa bangkit di belakang kota dan sayatannya memotong semuanya | 領域展開「伏魔御厨子」, Ryōiki Tenkai: Fukuma Mizushi |
 
-Tahan segel sampai lingkaran bidik penuh (minimal setengah), lalu **dorong tangan ke arah kamera** atau **buka telapak**. Selama tangan bergeser, jurus tidak akan lepas. Blue di satu tangan dan Red di tangan lain, dekatkan = Hollow Purple yang lebih besar. Tanpa kamera: arahkan dengan tetikus, tahan `1` sampai `6`, lepas untuk menembak. Menoleh: buka telapak, berhenti sebentar, lalu geser ke kiri atau kanan (tetikus: dekatkan ke tepi layar), atau tekan `A` dan `D`. Selama tangan membentuk segel, pandangan tidak berputar. `V` sudut pandang, `M` suara, `F` layar penuh, `R` ulang, `Esc` jeda. Kalau laptop terasa berat, pilih grafis Sedang atau Hemat di Pengaturan. Mesin bersama untuk game jurus ada di `web/jurus/`. Nama jurus, seruan, dan segelnya mengikuti Gojo Satoru dari *Jujutsu Kaisen* karya Gege Akutami; ini game buatan penggemar, tidak resmi dan tidak terkait dengan pemegang haknya.
+Tahan segel sampai lingkaran bidik terisi setidaknya setengah, lalu lepaskan dengan gerakan di tabel. Blue di satu tangan dan Red di tangan lain, dekatkan = Hollow Purple yang lebih besar. Tanpa kamera: arahkan dengan tetikus, tahan tombol jurusnya, lepas untuk menembak (Ratio: tahan `7` sambil menggerakkan tetikus). Kalau laptop terasa berat, pilih grafis Sedang atau Hemat di Pengaturan.
+
+**Menggeser pandangan:** acungkan jempol dan kelingking (🤙), lipat tiga jari lain, lalu geser tangan. Pandangan ikut seperti menggeser layar HP. Bisa juga dengan `A` dan `D`, atau dekatkan tetikus ke tepi layar. **Berjalan dan terbang:** `W` maju, `S` mundur, `Spasi` naik, `Shift` turun. **Tombol lain:** `V` sudut pandang, `M` suara, `F` layar penuh, `R` ulang, `Esc` jeda.
+
+Gestur 🤙, berjalan, dan terbang hanya ada di game ini. Di ENAM SEGEL, menoleh dengan telapak terbuka: berhenti sebentar, lalu geser ke kiri atau kanan. Mesin TANGAN KOSMIK ada di `web/kosmik/jurus/`, terpisah dari `web/jurus/` yang dipakai ENAM SEGEL.
+
+Nama dan seruan jurusnya mengikuti *Jujutsu Kaisen* karya Gege Akutami; ini game buatan penggemar, tidak resmi dan tidak terkait dengan pemegang haknya.
 
 ### ENAM SEGEL (game pendekar ninja 3D, versi web)
 Padang rumput pagi, tangan berbalut kain, dan enam segel. Rangkai dua atau tiga segel di depan kamera, lalu buka telapak ke arah sasaran. Urutan yang berbeda memanggil jurus yang berbeda. Mode TANTANGAN (latihan + 8 babak) dan BEBAS, sudut pandang dari mata atau dari belakang bahu.
