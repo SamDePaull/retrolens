@@ -323,7 +323,7 @@ Berdiri di padang senja, bentuk segel dengan jari di depan kamera, isi tenaganya
 
 | Tombol | Segel | Jurus | Seruan |
 |---|---|---|---|
-| `1` | Satu telapak terbuka, tahan diam sebentar, lalu dorong | **Infinity (Mugen)**: puing berhenti dan melayang di depanmu, lalu terlempar semuanya | 無下限呪術「無限」, Mukagen Jujutsu: Mugen |
+| `1` | Jempol dan kelingking diacungkan (🤙), tiga jari lain dilipat, lalu buka telapaknya atau dorong | **Infinity (Mugen)**: puing berhenti dan melayang di depanmu, lalu terlempar semuanya | 無下限呪術「無限」, Mukagen Jujutsu: Mugen |
 | `2` | Kepalan tangan, lalu buka genggamannya | **Blue (Ao)**: pusaran biru menarik semuanya ke satu titik, lalu meledak | 術式順転「蒼」, Jutsushiki Junten: Ao |
 | `3` | Telunjuk saja, lalu dorong | **Red (Aka)**: cahaya merah yang menolak dan meledak di sasaran | 術式反転「赫」, Jutsushiki Hanten: Aka |
 | `4` | Ujung jempol bertemu telunjuk, lalu jentikkan | **Hollow Purple (Murasaki)**: bola ungu raksasa menyusur tanah, menggali parit, dan melenyapkan apa pun yang dilewatinya | 虚式「茈」, Kyoshiki: Murasaki |
@@ -336,9 +336,9 @@ Berdiri di padang senja, bentuk segel dengan jari di depan kamera, isi tenaganya
 
 Tahan segel sampai lingkaran bidik terisi setidaknya setengah, lalu lepaskan dengan gerakan di tabel. Blue di satu tangan dan Red di tangan lain, dekatkan = Hollow Purple yang lebih besar. Tanpa kamera: arahkan dengan tetikus, tahan tombol jurusnya, lepas untuk menembak (Ratio: tahan `7` sambil menggerakkan tetikus). Kalau laptop terasa berat, pilih grafis Sedang atau Hemat di Pengaturan.
 
-**Menggeser pandangan:** acungkan jempol dan kelingking (🤙), lipat tiga jari lain, lalu geser tangan. Pandangan ikut seperti menggeser layar HP. Bisa juga dengan `A` dan `D`, atau dekatkan tetikus ke tepi layar. **Berjalan dan terbang:** `W` maju, `S` mundur, `Spasi` naik, `Shift` turun. **Tombol lain:** `V` sudut pandang, `M` suara, `F` layar penuh, `R` ulang, `Esc` jeda.
+**Menggeser pandangan:** buka satu telapak ke arah kamera, lalu geser tangan. Pandangan ikut seperti menggeser layar HP, dan terus berputar selama telapak ditahan di dekat tepi gambar kamera. Satu telapak tidak pernah memulai jurus. Bisa juga dengan `A` dan `D`, atau dekatkan tetikus ke tepi layar. **Berjalan dan terbang:** `W` maju, `S` mundur, `Spasi` naik, `Shift` turun. **Tombol lain:** `V` sudut pandang, `M` suara, `F` layar penuh, `R` ulang, `Esc` jeda.
 
-Gestur 🤙, berjalan, dan terbang hanya ada di game ini. Di ENAM SEGEL, menoleh dengan telapak terbuka: berhenti sebentar, lalu geser ke kiri atau kanan. Mesin TANGAN KOSMIK ada di `web/kosmik/jurus/`, terpisah dari `web/jurus/` yang dipakai ENAM SEGEL.
+Berjalan dan terbang hanya ada di game ini. Di ENAM SEGEL telapaknya berhenti sebentar dulu, baru digeser ke kiri atau kanan. Mesin TANGAN KOSMIK ada di `web/kosmik/jurus/`, terpisah dari `web/jurus/` yang dipakai ENAM SEGEL.
 
 Nama dan seruan jurusnya mengikuti *Jujutsu Kaisen* karya Gege Akutami; ini game buatan penggemar, tidak resmi dan tidak terkait dengan pemegang haknya.
 

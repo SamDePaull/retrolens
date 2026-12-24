@@ -22,7 +22,7 @@ export const POSE = {
   bulan: { j: J_CUBIT, f: [[-3, 46, 62, 34, 0], LURUS(0), LURUS(8), LURUS(17)] },
   tanduk: { j: J_TUTUP, f: [LURUS(-6), TEKUK, TEKUK, LURUS(12)] },
   tiga: { j: J_TUTUP, f: [LURUS(-10), LURUS(0), LURUS(9), TEKUK] },
-  geser: { j: J_LUAR, f: [TEKUK, TEKUK, TEKUK, LURUS(20)] },      // jempol dan kelingking: gestur khusus menggeser pandangan
+  telepon: { j: J_LUAR, f: [TEKUK, TEKUK, TEKUK, LURUS(20)] },    // jempol dan kelingking, seperti orang menelepon
 };
 POSE.mekar = POSE.telapak; POSE.kembar = POSE.kepal; POSE.kuil = POSE.dua;   // dua tangan berbentuk sama: telapak, kepalan, dan dua jari
 
@@ -91,7 +91,9 @@ export function kenali(P, lalu = null, lm = null, aspek = 4 / 3, mudah = false) 
   const longgar = (lurus[1] + lurus[2] + lurus[3]) / 3;             // kepalan: tiga jari lain menggulung rapat; jentik: melengkung longgar
   // kepalan yang belum rapat juga mempertemukan jempol dan telunjuk, tetapi semua jarinya sama pendek dan menekuk; pada cubitan jari di sebelahnya menjulur lebih jauh, atau jari lainnya masih lurus
   const beda8 = lalu && lalu.cubit ? 0.09 : 0.15, sisa = (a, b) => !mudah || longgar > beda8 * 0.5 + 0.80 || jangkau(b) - jangkau(a) > beda8;
-  const cubit = longgar > (lalu && lalu.cubit ? 0.68 : 0.72) && ((jumpa(8) < batas && jangkau(8) > 1.02 && sisa(8, 12)) || (jumpa(12) < batas && jangkau(12) > 1.02 && !buka[0] && sisa(12, 16)));
+  // telapak rata dengan jempol merapat ke telunjuk bukan cubitan: pada cubitan telunjuknya tertinggal jauh dari jari tengah (foto asli: 0,41 ke atas; telapak paling banyak 0,30)
+  const rata = longgar > 0.90 && jangkau(12) - jangkau(8) < (lalu && lalu.cubit ? 0.31 : 0.36);
+  const cubit = longgar > (lalu && lalu.cubit ? 0.68 : 0.72) && ((jumpa(8) < batas && !rata && jangkau(8) > 1.02 && sisa(8, 12)) || (jumpa(12) < batas && jangkau(12) > 1.02 && !buka[0] && sisa(12, 16)));
   // silang: urutan ujung telunjuk & tengah bertukar terhadap pangkalnya
   let u = kurang(P[17], P[5]); const ul = pjg(u) || 1; u = u.map(v => v / ul);
   let beda = titik(kurang(P[12], P[8]), u) / s;
@@ -103,10 +105,10 @@ export function kenali(P, lalu = null, lm = null, aspek = 4 / 3, mudah = false) 
   }
   const silang = beda < (lalu && lalu.segel === 'silang' ? 0.235 : 0.19);   // V sungguhan 0,27 ke atas; silang atau rapat di bawah 0,2
   const [t, g, m, k] = buka;
-  // gestur kamera: ujung kelingking menjulur jauh melewati tiga jari lain (foto asli: 0,26-1,1; bentuk lain di bawah 0,11). Jempol boleh ikut, boleh tidak
+  // telepon: ujung kelingking menjulur jauh melewati tiga jari lain (foto asli: 0,26-1,1; bentuk lain di bawah 0,11). Jempol boleh ikut, boleh tidak
   const kl = jangkau(20) - Math.max(jangkau(8), jangkau(12), jangkau(16));
   let segel = 'lain';
-  if (k && kl > (lalu && lalu.segel === 'geser' ? 0.12 : 0.25)) segel = 'geser';
+  if (k && kl > (lalu && lalu.segel === 'telepon' ? 0.12 : 0.25)) segel = 'telepon';
   else if (cubit && g && m) segel = 'bulan';
   else if (cubit && (mudah || !(t && g))) segel = 'jentik';
   else if (!t && g && m && k) segel = 'bulan';                      // telunjuk menekuk sendiri: jempol tertutup dari kamera
